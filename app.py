@@ -14,7 +14,7 @@ if "light_mode" not in st.session_state:
 if "active_mode" not in st.session_state:
     st.session_state.active_mode = "Prog"
 
-# شريط علوي صغير لزر تبديل Dark / Light
+# Top bar for Dark / Light mode toggle
 _, top_btn_col = st.columns([6, 1.4])
 with top_btn_col:
     toggle_label = "🌙 Dark" if st.session_state.light_mode else "☀️ Light"
@@ -309,22 +309,28 @@ def build_single_table_xlsx(sheet_title, rows_data, top_banner_lines=None, title
         for row_pairs in top_banner_lines:
             pairs = row_pairs if (isinstance(row_pairs[0], (list, tuple))) else [row_pairs]
             col_cursor = 1
+            max_lines_in_row = 1
             for label_txt, val_txt in pairs:
+                val_str = str(val_txt or "")
+                line_count = max(val_str.count("\n") + 1, 1)
+                if line_count > max_lines_in_row:
+                    max_lines_in_row = line_count
+
                 c_lbl = ws.cell(current_row, col_cursor, label_txt)
                 c_lbl.fill = banner_label_fill
                 c_lbl.font = banner_label_font
-                c_lbl.alignment = Alignment(horizontal="center", vertical="center")
+                c_lbl.alignment = Alignment(horizontal="center", vertical="center", wrap_text=True)
                 c_lbl.border = cell_border
 
-                c_val = ws.cell(current_row, col_cursor + 1, val_txt)
+                c_val = ws.cell(current_row, col_cursor + 1, val_str)
                 c_val.fill = banner_val_fill
                 c_val.font = banner_val_font
-                c_val.alignment = Alignment(horizontal="center", vertical="center")
+                c_val.alignment = Alignment(horizontal="center", vertical="center", wrap_text=True)
                 c_val.border = cell_border
 
                 col_cursor += 2
 
-            ws.row_dimensions[current_row].height = 20
+            ws.row_dimensions[current_row].height = max(20, max_lines_in_row * 18 + 4)
             current_row += 1
 
         ws.row_dimensions[current_row].height = 10
@@ -340,7 +346,7 @@ def build_single_table_xlsx(sheet_title, rows_data, top_banner_lines=None, title
             cell = ws.cell(header_row_idx, col_idx, h_name)
             cell.fill = header_fill
             cell.font = header_font
-            cell.alignment = Alignment(horizontal="center", vertical="center")
+            cell.alignment = Alignment(horizontal="center", vertical="center", wrap_text=True)
             cell.border = cell_border
         ws.row_dimensions[header_row_idx].height = 24
         current_row += 1
@@ -348,21 +354,26 @@ def build_single_table_xlsx(sheet_title, rows_data, top_banner_lines=None, title
         for row_dict in rows_data:
             vals = [row_dict.get(h, "") for h in headers]
             is_total = str(vals[0]).strip().upper() == "TOTAL"
-            ws.row_dimensions[current_row].height = 20
+            max_lines = max((str(v or "").count("\n") + 1) for v in vals)
+            ws.row_dimensions[current_row].height = max(20, max_lines * 18 + 4)
 
             for c_idx, val in enumerate(vals, start=1):
                 c_cell = ws.cell(current_row, c_idx, val)
                 c_cell.font = total_font if is_total else body_font
                 if is_total:
                     c_cell.fill = total_fill
-                c_cell.alignment = Alignment(horizontal="center", vertical="center")
+                c_cell.alignment = Alignment(horizontal="center", vertical="center", wrap_text=True)
                 c_cell.border = cell_border
             current_row += 1
 
         for col_cells in ws.columns:
             col_letter = openpyxl.utils.get_column_letter(col_cells[0].column)
-            max_len = max(len(str(cell.value or "")) for cell in col_cells)
-            ws.column_dimensions[col_letter].width = max(max_len + 6, 15)
+            longest_line = 0
+            for cell in col_cells:
+                for part in str(cell.value or "").splitlines():
+                    if len(part) > longest_line:
+                        longest_line = len(part)
+            ws.column_dimensions[col_letter].width = max(longest_line + 6, 15)
 
     buf = io.BytesIO()
     wb.save(buf)
@@ -455,7 +466,7 @@ def compute_matches(lines, selected_conds, data):
             if not selected_conds:
                 matches_table.append({
                     "Input": line,
-                    "Reference": "❌ Ghalt",
+                    "Reference": "❌ Invalid",
                     "EP": "-",
                     "Version": "-",
                     "Qty": qty,
@@ -471,7 +482,7 @@ def compute_matches(lines, selected_conds, data):
             if not selected_conds:
                 matches_table.append({
                     "Input": search_d,
-                    "Reference": f"❌ {search_d} ma kaynch",
+                    "Reference": f"❌ {search_d} not found",
                     "EP": "-",
                     "Version": "-",
                     "Qty": qty,
@@ -505,7 +516,7 @@ def compute_matches(lines, selected_conds, data):
             matches_table.append({
                 "Input": search_d,
                 "Reference": matched_cols[0]["full_ref"],
-                "EP": "Makayn f hta EP",
+                "EP": "Not in any EP",
                 "Version": "-",
                 "Qty": qty,
             })
@@ -513,18 +524,22 @@ def compute_matches(lines, selected_conds, data):
     return matches_table, cond_ver_qty, total_qty
 
 
-def extract_entered_refs_display(lines, data):
+def extract_entered_refs_stacked(lines, data):
     refs_out = []
     for line in lines:
         _, raw_ref = extract_ref_and_qty(line)
         search_d = clean_digits(raw_ref)
         if not search_d:
             continue
-        matched = [rc["full_ref"] for rc in data["ref_columns"] if rc["digits"].endswith(search_d) or search_d.endswith(rc["digits"])]
+        matched = [
+            rc["full_ref"]
+            for rc in data["ref_columns"]
+            if rc["digits"].endswith(search_d) or search_d.endswith(rc["digits"])
+        ]
         chosen = matched[0] if matched else search_d
         if chosen not in refs_out:
             refs_out.append(chosen)
-    return " / ".join(refs_out) if refs_out else "-"
+    return "\n".join(refs_out) if refs_out else "-"
 
 
 def render_main_window(mode_name, data, cond_choices):
@@ -586,7 +601,7 @@ def render_main_window(mode_name, data, cond_choices):
         return
 
     if not input_text.strip():
-        st.warning("⚠️ Kteb chi reference bhal `5117` ba3da.")
+        st.warning("⚠️ Please enter a reference such as `5117` first.")
         return
 
     lines = [ln.strip() for ln in input_text.strip().splitlines() if ln.strip()]
@@ -691,10 +706,10 @@ def render_main_window(mode_name, data, cond_choices):
         export_time_hms = now_dt.strftime("%H:%M:%S")
         carousel_val = selected_carousel if selected_carousel else "All Carousels"
         shift_val = selected_shift if selected_shift else "All Shifts"
-        ref_val = extract_entered_refs_display(lines, data)
+        ref_val_stacked = extract_entered_refs_stacked(lines, data)
 
         top_banner = [
-            (("Carousel / Shift", f"{carousel_val} / {shift_val}"), ("Ref", ref_val)),
+            (("Carousel / Shift", f"{carousel_val} / {shift_val}"), ("Ref", ref_val_stacked)),
             (("Date", export_date_str), ("Time", export_time_hms)),
         ]
 
@@ -720,7 +735,7 @@ st.markdown(
     unsafe_allow_html=True,
 )
 
-# زرّا Prog و Print متقاربين وجنب بعضهم تحت الشعار في PC والهاتف
+# Prog and Print buttons side-by-side under the logo on both PC and mobile
 m_col1, m_col2 = st.columns([1, 1], gap="small")
 with m_col1:
     if st.button("Prog", key="mode_prog_btn"):
@@ -737,7 +752,7 @@ st.markdown("---")
 
 data = load_synthese_data(EXCEL_FILE)
 if data is None:
-    st.error(f"❌ L-fichier '{EXCEL_FILE}' ma l9inahch f nfs l-dossier dyal `app.py`.")
+    st.error(f"❌ File '{EXCEL_FILE}' was not found in the same folder as `app.py`.")
 else:
     cond_choices = data["cond_options"]
     render_main_window(st.session_state.active_mode, data, cond_choices)
