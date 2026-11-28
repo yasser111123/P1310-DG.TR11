@@ -11,8 +11,8 @@ st.set_page_config(page_title="P1310 PDB DG.TR11", page_icon="🇱", layout="cen
 if "light_mode" not in st.session_state:
     st.session_state.light_mode = False
 
-if "active_main" not in st.session_state:
-    st.session_state.active_main = "main 1"
+if "active_mode" not in st.session_state:
+    st.session_state.active_mode = "Prog"
 
 # Top bar sghira fiha Moon / Sun toggle button 3la limn
 _, top_btn_col = st.columns([6, 1.4])
@@ -36,9 +36,10 @@ if st.session_state.light_mode:
     toggle_bg = "#f1f5f9"
     toggle_text = "#0f172a"
     toggle_border = "#cbd5e1"
-    tab_inactive_bg = "#f8fafc"
-    tab_inactive_text = "#334155"
-    tab_border = "#cbd5e1"
+    seg_track_bg = "#2563eb"
+    seg_active_bg = "#ffffff"
+    seg_active_text = "#1d4ed8"
+    seg_inactive_text = "#ffffff"
     logo_color = "#13294b"
     sub_color = "#475569"
     th_bg = "#e2e8f0"
@@ -62,9 +63,10 @@ else:
     toggle_bg = "#111827"
     toggle_text = "#f3f4f6"
     toggle_border = "#1f2937"
-    tab_inactive_bg = "#111827"
-    tab_inactive_text = "#cbd5e1"
-    tab_border = "#1f2937"
+    seg_track_bg = "#2563eb"
+    seg_active_bg = "#0f172a"
+    seg_active_text = "#60a5fa"
+    seg_inactive_text = "#ffffff"
     logo_color = "#ffffff"
     sub_color = "#94a3b8"
     th_bg = "#1e293b"
@@ -74,6 +76,9 @@ else:
     td_color = "#cbd5e1"
     td_border = "#1e293b"
     hr_color = "#1f2937"
+
+prog_is_active = st.session_state.active_mode == "Prog"
+print_is_active = st.session_state.active_mode == "Print"
 
 st.markdown(f"""
     <style>
@@ -145,26 +150,50 @@ st.markdown(f"""
         box-shadow: none !important;
     }}
 
-    .st-key-win_tab_main_1 button,
-    .st-key-win_tab_main_2 button {{
-        background-color: {tab_inactive_bg} !important;
-        color: {tab_inactive_text} !important;
-        border: 1px solid {tab_border} !important;
-        padding: 10px 14px !important;
+    /* Pill segmented switcher under logo */
+    .mode-switch-wrapper {{
+        display: flex;
+        justify-content: center;
+        margin: 12px auto 14px auto;
+    }}
+    .mode-pill-track {{
+        display: inline-flex;
+        align-items: center;
+        background-color: {seg_track_bg};
+        padding: 4px;
+        border-radius: 999px;
+        gap: 4px;
+        box-shadow: 0 4px 14px rgba(37, 99, 235, 0.25);
+    }}
+    .st-key-mode_btn_prog button,
+    .st-key-mode_btn_print button {{
+        width: auto !important;
+        min-width: 118px !important;
+        padding: 8px 24px !important;
+        border-radius: 999px !important;
         font-size: 15px !important;
         font-weight: 800 !important;
-        border-radius: 8px !important;
+        border: none !important;
+        box-shadow: none !important;
+        transition: all 0.2s ease !important;
     }}
-
-    .st-key-win_tab_{"main_1" if st.session_state.active_main == "main 1" else "main_2"} button {{
-        background-color: #2563eb !important;
-        color: #ffffff !important;
-        border: 1px solid #2563eb !important;
+    .st-key-mode_btn_prog button {{
+        background-color: {seg_active_bg if prog_is_active else "transparent"} !important;
+        color: {seg_active_text if prog_is_active else seg_inactive_text} !important;
+    }}
+    .st-key-mode_btn_print button {{
+        background-color: {seg_active_bg if print_is_active else "transparent"} !important;
+        color: {seg_active_text if print_is_active else seg_inactive_text} !important;
+    }}
+    .st-key-mode_btn_prog button:hover,
+    .st-key-mode_btn_print button:hover {{
+        box-shadow: none !important;
+        opacity: 0.95;
     }}
 
     .brand-logo-container {{
         text-align: center;
-        margin-bottom: 16px;
+        margin-bottom: 8px;
     }}
     .brand-logo {{
         font-family: 'Arial Black', sans-serif;
@@ -200,9 +229,6 @@ st.markdown(f"""
 
 EXCEL_FILE = "DG.TR11.  Splices_X1310_HARN DASHBOARD DG(1).xlsx"
 SHEET_NAME = "Synthese"
-
-MAIN_1_LABEL = "main 1 ⌄"
-MAIN_2_LABEL = "main 2 ⌄"
 
 CAROUSEL_OPTIONS = ["CAROUSEL 1", "CAROUSEL 2", "CAROUSEL 3", "CAROUSEL 4"]
 SHIFT_OPTIONS = ["Matin", "AM"]
@@ -509,41 +535,41 @@ def extract_entered_refs_display(lines, data):
     return " / ".join(refs_out) if refs_out else "-"
 
 
-def render_main_window(window_id, data, cond_choices):
+def render_main_window(mode_name, data, cond_choices):
     st.markdown("### 📝 Write down the reference with quantity :")
     input_text = st.text_area(
         "",
         height=160,
         placeholder="Example :\n0122 126\n0510 21",
-        key=f"input_text_{window_id}",
+        key=f"input_text_{mode_name}",
     )
 
     selected_carousel = None
     selected_shift = None
 
-    if window_id == "main 1":
+    if mode_name == "Prog":
         col_btn, col_filter = st.columns([1.2, 1])
         with col_btn:
-            run_clicked = st.button("Press to Continue ", key=f"run_btn_{window_id}")
+            run_clicked = st.button("Press to Continue ", key=f"run_btn_{mode_name}")
         with col_filter:
             selected_conds = st.multiselect(
                 "Filter EP",
                 options=cond_choices,
                 placeholder="Select The EPS",
                 label_visibility="collapsed",
-                key=f"filter_ep_{window_id}",
+                key=f"filter_ep_{mode_name}",
             )
     else:
         row1_btn, row1_ep = st.columns([1.2, 1])
         with row1_btn:
-            run_clicked = st.button("Press to Continue ", key=f"run_btn_{window_id}")
+            run_clicked = st.button("Press to Continue ", key=f"run_btn_{mode_name}")
         with row1_ep:
             selected_conds = st.multiselect(
                 "Filter EP",
                 options=cond_choices,
                 placeholder="Select The EPS",
                 label_visibility="collapsed",
-                key=f"filter_ep_{window_id}",
+                key=f"filter_ep_{mode_name}",
             )
 
         row2_carousel, row2_shift = st.columns([1, 1])
@@ -553,7 +579,7 @@ def render_main_window(window_id, data, cond_choices):
                 options=["All Carousels"] + CAROUSEL_OPTIONS,
                 index=0,
                 label_visibility="collapsed",
-                key=f"select_carousel_{window_id}",
+                key=f"select_carousel_{mode_name}",
             )
         with row2_shift:
             selected_shift = st.selectbox(
@@ -561,7 +587,7 @@ def render_main_window(window_id, data, cond_choices):
                 options=["All Shifts"] + SHIFT_OPTIONS,
                 index=0,
                 label_visibility="collapsed",
-                key=f"select_shift_{window_id}",
+                key=f"select_shift_{mode_name}",
             )
 
     if not run_clicked or data is None:
@@ -576,7 +602,7 @@ def render_main_window(window_id, data, cond_choices):
 
     st.markdown("---")
 
-    if window_id == "main 1":
+    if mode_name == "Prog":
         st.markdown("### 🎯 References Details:")
         display_details = matches_table if matches_table else [{"Input": "-", "Reference": "Null", "EP": "-", "Version": "-", "Qty": 0}]
         st.table(display_details)
@@ -587,9 +613,9 @@ def render_main_window(window_id, data, cond_choices):
             st.download_button(
                 label="📥 Export Details (.xlsx)",
                 data=details_xlsx,
-                file_name=f"DG_TR11_{window_id.replace(' ', '_')}_References_Details.xlsx",
+                file_name=f"DG_TR11_{mode_name}_References_Details.xlsx",
                 mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-                key=f"export_details_xlsx_{window_id}",
+                key=f"export_details_xlsx_{mode_name}",
             )
 
         st.markdown("### 📊Versions And Quantity ")
@@ -629,9 +655,9 @@ def render_main_window(window_id, data, cond_choices):
             st.download_button(
                 label="📥 Export Versions & Qty (.xlsx)",
                 data=summary_xlsx,
-                file_name=f"DG_TR11_{window_id.replace(' ', '_')}_Versions_And_Quantity.xlsx",
+                file_name=f"DG_TR11_{mode_name}_Versions_And_Quantity.xlsx",
                 mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-                key=f"export_summary_xlsx_{window_id}",
+                key=f"export_summary_xlsx_{mode_name}",
             )
 
     else:
@@ -691,23 +717,29 @@ def render_main_window(window_id, data, cond_choices):
             st.download_button(
                 label="📥 Export Versions & Qty (.xlsx)",
                 data=summary_xlsx,
-                file_name=f"DG_TR11_{window_id.replace(' ', '_')}_Versions_And_Quantity.xlsx",
+                file_name=f"DG_TR11_{mode_name}_Versions_And_Quantity.xlsx",
                 mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-                key=f"export_summary_xlsx_{window_id}",
+                key=f"export_summary_xlsx_{mode_name}",
             )
 
 
-st.markdown('<div class="brand-logo-container"><div class="brand-logo">LEONI</div><div class="brand-sub">P1310 PDB DG.TR11 </div></div>', unsafe_allow_html=True)
+st.markdown(
+    '<div class="brand-logo-container"><div class="brand-logo">LEONI</div><div class="brand-sub">P1310 PDB DG.TR11 </div></div>',
+    unsafe_allow_html=True,
+)
 
-win_col1, win_col2 = st.columns(2)
-with win_col1:
-    if st.button(MAIN_1_LABEL, key="win_tab_main_1"):
-        st.session_state.active_main = "main 1"
+# Pill switcher direct taht l-logo
+st.markdown('<div class="mode-switch-wrapper"><div class="mode-pill-track">', unsafe_allow_html=True)
+pill_c1, pill_c2 = st.columns([1, 1], gap="small")
+with pill_c1:
+    if st.button("Prog", key="mode_btn_prog"):
+        st.session_state.active_mode = "Prog"
         st.rerun()
-with win_col2:
-    if st.button(MAIN_2_LABEL, key="win_tab_main_2"):
-        st.session_state.active_main = "main 2"
+with pill_c2:
+    if st.button("Print", key="mode_btn_print"):
+        st.session_state.active_mode = "Print"
         st.rerun()
+st.markdown('</div></div>', unsafe_allow_html=True)
 
 st.markdown("---")
 
@@ -716,4 +748,4 @@ if data is None:
     st.error(f"❌ L-fichier '{EXCEL_FILE}' ma l9inahch f nfs l-dossier dyal `app.py`.")
 else:
     cond_choices = data["cond_options"]
-    render_main_window(st.session_state.active_main, data, cond_choices)
+    render_main_window(st.session_state.active_mode, data, cond_choices)
