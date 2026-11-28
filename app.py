@@ -14,7 +14,7 @@ if "light_mode" not in st.session_state:
 if "active_mode" not in st.session_state:
     st.session_state.active_mode = "Prog"
 
-# Top bar sghira fiha Moon / Sun toggle button 3la limn
+# شريط علوي صغير لزر تبديل Dark / Light
 _, top_btn_col = st.columns([6, 1.4])
 with top_btn_col:
     toggle_label = "🌙 Dark" if st.session_state.light_mode else "☀️ Light"
@@ -45,11 +45,12 @@ if st.session_state.light_mode:
     td_color = "#1e293b"
     td_border = "#e2e8f0"
     hr_color = "#e2e8f0"
-    seg_active_bg = "#e9ece6"
-    seg_active_txt = "#111827"
-    seg_inactive_bg = "#9ca3af"
-    seg_inactive_txt = "#111827"
-    seg_border = "#6b7280"
+    frame_bg = "#f8fafc"
+    frame_border = "#cbd5e1"
+    half_active_bg = "#2563eb"
+    half_active_txt = "#ffffff"
+    half_inactive_bg = "transparent"
+    half_inactive_txt = "#334155"
 else:
     bg_color = "#0b0f19"
     text_color = "#e2e8f0"
@@ -73,17 +74,18 @@ else:
     td_color = "#cbd5e1"
     td_border = "#1e293b"
     hr_color = "#1f2937"
-    seg_active_bg = "#e5e7eb"
-    seg_active_txt = "#0b0f19"
-    seg_inactive_bg = "#8e9299"
-    seg_inactive_txt = "#0b0f19"
-    seg_border = "#334155"
+    frame_bg = "#0e1525"
+    frame_border = "#1e293b"
+    half_active_bg = "#2563eb"
+    half_active_txt = "#ffffff"
+    half_inactive_bg = "transparent"
+    half_inactive_txt = "#cbd5e1"
 
 is_print = st.session_state.active_mode == "Print"
-prog_bg = seg_inactive_bg if is_print else seg_active_bg
-prog_txt = seg_inactive_txt if is_print else seg_active_txt
-print_bg = seg_active_bg if is_print else seg_inactive_bg
-print_txt = seg_active_txt if is_print else seg_inactive_txt
+prog_bg = half_inactive_bg if is_print else half_active_bg
+prog_txt = half_inactive_txt if is_print else half_active_txt
+print_bg = half_active_bg if is_print else half_inactive_bg
+print_txt = half_active_txt if is_print else half_inactive_txt
 
 st.markdown(f"""
     <style>
@@ -155,54 +157,54 @@ st.markdown(f"""
         box-shadow: none !important;
     }}
 
-    /* Split segmented bar directly under logo (One-way / Return style -> Prog / Print) */
-    .split-mode-wrap {{
+    /* Unified framed switcher under P1310 PDB DG.TR11 with Prog (left) & Print (right) inside */
+    .mode-frame-outer {{
         display: flex;
         justify-content: center;
         margin: 12px auto 14px auto;
     }}
-    .split-mode-box {{
+    .mode-frame-box {{
         display: inline-flex;
-        width: 360px;
+        width: 340px;
         max-width: 95%;
-        height: 48px;
-        border-radius: 10px;
+        height: 44px;
+        background-color: {frame_bg};
+        border: 1px solid {frame_border};
+        border-radius: 12px;
         overflow: hidden;
-        border: 1px solid {seg_border};
         box-sizing: border-box;
     }}
-    .split-mode-half {{
+    .mode-frame-half {{
         flex: 1;
         display: flex;
     }}
-    .split-mode-half:first-child {{
-        border-right: 1px solid rgba(107, 114, 128, 0.45);
+    .mode-frame-half:first-child {{
+        border-right: 1px solid {frame_border};
     }}
-    .st-key-seg_prog_btn button,
-    .st-key-seg_print_btn button {{
+    .st-key-frame_prog_btn button,
+    .st-key-frame_print_btn button {{
         width: 100% !important;
-        height: 48px !important;
-        padding: 0 16px !important;
+        height: 44px !important;
+        padding: 0 14px !important;
         margin: 0 !important;
         border: none !important;
         border-radius: 0 !important;
         box-shadow: none !important;
-        font-size: 16px !important;
+        font-size: 15px !important;
         font-weight: 700 !important;
         transition: background-color 0.18s ease, color 0.18s ease !important;
     }}
-    .st-key-seg_prog_btn button {{
+    .st-key-frame_prog_btn button {{
         background-color: {prog_bg} !important;
         color: {prog_txt} !important;
     }}
-    .st-key-seg_print_btn button {{
+    .st-key-frame_print_btn button {{
         background-color: {print_bg} !important;
         color: {print_txt} !important;
     }}
-    .st-key-seg_prog_btn button:hover,
-    .st-key-seg_print_btn button:hover {{
+    .st-key-frame_prog_btn button:hover,
+    .st-key-frame_print_btn button:hover {{
         box-shadow: none !important;
-        filter: brightness(0.97);
     }}
 
     .brand-logo-container {{
@@ -742,19 +744,19 @@ st.markdown(
     unsafe_allow_html=True,
 )
 
-# Split segmented bar direct taht logo (Prog | Print)
-st.markdown('<div class="split-mode-wrap"><div class="split-mode-box">', unsafe_allow_html=True)
-sm_c1, sm_c2 = st.columns([1, 1], gap=None)
-with sm_c1:
-    st.markdown('<div class="split-mode-half">', unsafe_allow_html=True)
-    if st.button("Prog", key="seg_prog_btn"):
+# إطار واحد تحت P1310 PDB DG.TR11 يحتوي على Prog (يسار) و Print (يمين)
+st.markdown('<div class="mode-frame-outer"><div class="mode-frame-box">', unsafe_allow_html=True)
+mf_c1, mf_c2 = st.columns([1, 1], gap=None)
+with mf_c1:
+    st.markdown('<div class="mode-frame-half">', unsafe_allow_html=True)
+    if st.button("Prog", key="frame_prog_btn"):
         if st.session_state.active_mode != "Prog":
             st.session_state.active_mode = "Prog"
             st.rerun()
     st.markdown('</div>', unsafe_allow_html=True)
-with sm_c2:
-    st.markdown('<div class="split-mode-half">', unsafe_allow_html=True)
-    if st.button("Print", key="seg_print_btn"):
+with mf_c2:
+    st.markdown('<div class="mode-frame-half">', unsafe_allow_html=True)
+    if st.button("Print", key="frame_print_btn"):
         if st.session_state.active_mode != "Print":
             st.session_state.active_mode = "Print"
             st.rerun()
