@@ -524,6 +524,23 @@ def compute_matches(lines, selected_conds, data):
     return matches_table, cond_ver_qty, total_qty
 
 
+def find_unmatched_refs(lines, data):
+    not_found = []
+    for line in lines:
+        _, raw_ref = extract_ref_and_qty(line)
+        search_d = clean_digits(raw_ref)
+        if not search_d:
+            continue
+        matched = [
+            rc["full_ref"]
+            for rc in data["ref_columns"]
+            if rc["digits"].endswith(search_d) or search_d.endswith(rc["digits"])
+        ]
+        if not matched and search_d not in not_found:
+            not_found.append(search_d)
+    return not_found
+
+
 def extract_entered_refs_stacked(lines, data):
     refs_out = []
     for line in lines:
@@ -536,9 +553,10 @@ def extract_entered_refs_stacked(lines, data):
             for rc in data["ref_columns"]
             if rc["digits"].endswith(search_d) or search_d.endswith(rc["digits"])
         ]
-        chosen = matched[0] if matched else search_d
-        if chosen not in refs_out:
-            refs_out.append(chosen)
+        if matched:
+            chosen = matched[0]
+            if chosen not in refs_out:
+                refs_out.append(chosen)
     return "\n".join(refs_out) if refs_out else "-"
 
 
@@ -668,6 +686,10 @@ def render_main_window(mode_name, data, cond_choices):
             )
 
     else:
+        unmatched_refs = find_unmatched_refs(lines, data)
+        if unmatched_refs:
+            st.warning(f"⚠️ Reference(s) not found in database and excluded from Excel: {', '.join(unmatched_refs)}")
+
         st.markdown("### 📊Versions And Quantity ")
         summary_rows = []
         for (cond_name, ver_name), q_sum in sorted(
