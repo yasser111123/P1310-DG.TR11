@@ -149,11 +149,11 @@ st.markdown(f"""
         box-shadow: none !important;
     }}
 
-    /* Native sliding pill bar under logo (khfif o bla reload dyal page) */
+    /* Sliding pill bar at the bottom */
     .prog-print-outer {{
         display: flex;
         justify-content: center;
-        margin: 10px auto 12px auto;
+        margin: 24px auto 12px auto;
     }}
     .prog-print-track {{
         position: relative;
@@ -215,7 +215,7 @@ st.markdown(f"""
 
     .brand-logo-container {{
         text-align: center;
-        margin-bottom: 8px;
+        margin-bottom: 25px;
     }}
     .brand-logo {{
         font-family: 'Arial Black', sans-serif;
@@ -750,7 +750,16 @@ st.markdown(
     unsafe_allow_html=True,
 )
 
-# Sliding pill switcher direct taht l-logo (bla reload dyal page o khfif)
+data = load_synthese_data(EXCEL_FILE)
+if data is None:
+    st.error(f"❌ L-fichier '{EXCEL_FILE}' ma l9inahch f nfs l-dossier dyal `app.py`.")
+else:
+    cond_choices = data["cond_options"]
+    render_main_window(st.session_state.active_mode, data, cond_choices)
+
+st.markdown("---")
+
+# Sliding pill switcher at the bottom (Prog <-> Print)
 st.markdown('<div class="prog-print-outer"><div class="prog-print-track"><div class="prog-print-slider"></div>', unsafe_allow_html=True)
 p_col1, p_col2 = st.columns([1, 1], gap="small")
 with p_col1:
@@ -768,12 +777,3 @@ with p_col2:
             st.rerun()
     st.markdown('</div>', unsafe_allow_html=True)
 st.markdown('</div></div>', unsafe_allow_html=True)
-
-st.markdown("---")
-
-data = load_synthese_data(EXCEL_FILE)
-if data is None:
-    st.error(f"❌ L-fichier '{EXCEL_FILE}' ma l9inahch f nfs l-dossier dyal `app.py`.")
-else:
-    cond_choices = data["cond_options"]
-    render_main_window(st.session_state.active_mode, data, cond_choices)
