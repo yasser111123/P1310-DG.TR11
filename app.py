@@ -45,12 +45,8 @@ if st.session_state.light_mode:
     td_color = "#1e293b"
     td_border = "#e2e8f0"
     hr_color = "#e2e8f0"
-    frame_bg = "#f8fafc"
-    frame_border = "#cbd5e1"
-    half_active_bg = "#2563eb"
-    half_active_txt = "#ffffff"
-    half_inactive_bg = "transparent"
-    half_inactive_txt = "#334155"
+    inactive_mode_bg = "#e2e8f0"
+    inactive_mode_txt = "#0f172a"
 else:
     bg_color = "#0b0f19"
     text_color = "#e2e8f0"
@@ -74,18 +70,14 @@ else:
     td_color = "#cbd5e1"
     td_border = "#1e293b"
     hr_color = "#1f2937"
-    frame_bg = "#0e1525"
-    frame_border = "#1e293b"
-    half_active_bg = "#2563eb"
-    half_active_txt = "#ffffff"
-    half_inactive_bg = "transparent"
-    half_inactive_txt = "#cbd5e1"
+    inactive_mode_bg = "#1e293b"
+    inactive_mode_txt = "#cbd5e1"
 
 is_print = st.session_state.active_mode == "Print"
-prog_bg = half_inactive_bg if is_print else half_active_bg
-prog_txt = half_inactive_txt if is_print else half_active_txt
-print_bg = half_active_bg if is_print else half_inactive_bg
-print_txt = half_active_txt if is_print else half_inactive_txt
+prog_bg = inactive_mode_bg if is_print else "#2563eb"
+prog_txt = inactive_mode_txt if is_print else "#ffffff"
+print_bg = "#2563eb" if is_print else inactive_mode_bg
+print_txt = "#ffffff" if is_print else inactive_mode_txt
 
 st.markdown(f"""
     <style>
@@ -157,59 +149,34 @@ st.markdown(f"""
         box-shadow: none !important;
     }}
 
-    /* Unified framed switcher under P1310 PDB DG.TR11 with Prog (left) & Print (right) inside */
-    .mode-frame-outer {{
-        display: flex;
-        justify-content: center;
-        margin: 12px auto 14px auto;
+    /* Close Prog & Print buttons directly under logo */
+    .st-key-mode_prog_btn,
+    .st-key-mode_print_btn {{
+        display: flex !important;
+        justify-content: center !important;
     }}
-    .mode-frame-box {{
-        display: inline-flex;
-        width: 340px;
-        max-width: 95%;
-        height: 44px;
-        background-color: {frame_bg};
-        border: 1px solid {frame_border};
-        border-radius: 12px;
-        overflow: hidden;
-        box-sizing: border-box;
-    }}
-    .mode-frame-half {{
-        flex: 1;
-        display: flex;
-    }}
-    .mode-frame-half:first-child {{
-        border-right: 1px solid {frame_border};
-    }}
-    .st-key-frame_prog_btn button,
-    .st-key-frame_print_btn button {{
-        width: 100% !important;
-        height: 44px !important;
-        padding: 0 14px !important;
-        margin: 0 !important;
-        border: none !important;
-        border-radius: 0 !important;
+    .st-key-mode_prog_btn button,
+    .st-key-mode_print_btn button {{
+        width: 110px !important;
+        min-width: 110px !important;
+        padding: 8px 16px !important;
+        border-radius: 10px !important;
+        font-size: 14px !important;
+        font-weight: 800 !important;
         box-shadow: none !important;
-        font-size: 15px !important;
-        font-weight: 700 !important;
-        transition: background-color 0.18s ease, color 0.18s ease !important;
     }}
-    .st-key-frame_prog_btn button {{
+    .st-key-mode_prog_btn button {{
         background-color: {prog_bg} !important;
         color: {prog_txt} !important;
     }}
-    .st-key-frame_print_btn button {{
+    .st-key-mode_print_btn button {{
         background-color: {print_bg} !important;
         color: {print_txt} !important;
-    }}
-    .st-key-frame_prog_btn button:hover,
-    .st-key-frame_print_btn button:hover {{
-        box-shadow: none !important;
     }}
 
     .brand-logo-container {{
         text-align: center;
-        margin-bottom: 6px;
+        margin-bottom: 8px;
     }}
     .brand-logo {{
         font-family: 'Arial Black', sans-serif;
@@ -744,24 +711,18 @@ st.markdown(
     unsafe_allow_html=True,
 )
 
-# إطار واحد تحت P1310 PDB DG.TR11 يحتوي على Prog (يسار) و Print (يمين)
-st.markdown('<div class="mode-frame-outer"><div class="mode-frame-box">', unsafe_allow_html=True)
-mf_c1, mf_c2 = st.columns([1, 1], gap=None)
-with mf_c1:
-    st.markdown('<div class="mode-frame-half">', unsafe_allow_html=True)
-    if st.button("Prog", key="frame_prog_btn"):
+# زرّا Prog و Print متقاربين مباشرة تحت الشعار
+_, m_col1, m_col2, _ = st.columns([2.2, 1, 1, 2.2], gap="small")
+with m_col1:
+    if st.button("Prog", key="mode_prog_btn"):
         if st.session_state.active_mode != "Prog":
             st.session_state.active_mode = "Prog"
             st.rerun()
-    st.markdown('</div>', unsafe_allow_html=True)
-with mf_c2:
-    st.markdown('<div class="mode-frame-half">', unsafe_allow_html=True)
-    if st.button("Print", key="frame_print_btn"):
+with m_col2:
+    if st.button("Print", key="mode_print_btn"):
         if st.session_state.active_mode != "Print":
             st.session_state.active_mode = "Print"
             st.rerun()
-    st.markdown('</div>', unsafe_allow_html=True)
-st.markdown('</div></div>', unsafe_allow_html=True)
 
 st.markdown("---")
 
