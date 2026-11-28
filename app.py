@@ -45,10 +45,11 @@ if st.session_state.light_mode:
     td_color = "#1e293b"
     td_border = "#e2e8f0"
     hr_color = "#e2e8f0"
-    pill_track_bg = "#2563eb"
-    pill_active_bg = "#ffffff"
-    pill_active_txt = "#1d4ed8"
-    pill_inactive_txt = "#ffffff"
+    seg_active_bg = "#e9ece6"
+    seg_active_txt = "#111827"
+    seg_inactive_bg = "#9ca3af"
+    seg_inactive_txt = "#111827"
+    seg_border = "#6b7280"
 else:
     bg_color = "#0b0f19"
     text_color = "#e2e8f0"
@@ -72,12 +73,17 @@ else:
     td_color = "#cbd5e1"
     td_border = "#1e293b"
     hr_color = "#1f2937"
-    pill_track_bg = "#2563eb"
-    pill_active_bg = "#0b0f19"
-    pill_active_txt = "#ffffff"
-    pill_inactive_txt = "#e2e8f0"
+    seg_active_bg = "#e5e7eb"
+    seg_active_txt = "#0b0f19"
+    seg_inactive_bg = "#8e9299"
+    seg_inactive_txt = "#0b0f19"
+    seg_border = "#334155"
 
 is_print = st.session_state.active_mode == "Print"
+prog_bg = seg_inactive_bg if is_print else seg_active_bg
+prog_txt = seg_inactive_txt if is_print else seg_active_txt
+print_bg = seg_active_bg if is_print else seg_inactive_bg
+print_txt = seg_active_txt if is_print else seg_inactive_txt
 
 st.markdown(f"""
     <style>
@@ -149,73 +155,59 @@ st.markdown(f"""
         box-shadow: none !important;
     }}
 
-    /* Sliding pill bar at the bottom */
-    .prog-print-outer {{
+    /* Split segmented bar directly under logo (One-way / Return style -> Prog / Print) */
+    .split-mode-wrap {{
         display: flex;
         justify-content: center;
-        margin: 24px auto 12px auto;
+        margin: 12px auto 14px auto;
     }}
-    .prog-print-track {{
-        position: relative;
+    .split-mode-box {{
         display: inline-flex;
-        align-items: center;
-        background-color: {pill_track_bg};
-        padding: 4px;
-        border-radius: 999px;
-        width: 248px;
-        height: 44px;
+        width: 360px;
+        max-width: 95%;
+        height: 48px;
+        border-radius: 10px;
+        overflow: hidden;
+        border: 1px solid {seg_border};
         box-sizing: border-box;
-        box-shadow: 0 4px 14px rgba(37, 99, 235, 0.28);
     }}
-    .prog-print-slider {{
-        position: absolute;
-        top: 4px;
-        left: {"calc(50%)" if is_print else "4px"};
-        width: calc(50% - 4px);
-        height: calc(100% - 8px);
-        background-color: {pill_active_bg};
-        border-radius: 999px;
-        transition: left 0.22s cubic-bezier(0.22, 1, 0.36, 1);
-        pointer-events: none;
-        z-index: 1;
-    }}
-    .prog-print-btn-wrap {{
-        position: relative;
-        z-index: 2;
+    .split-mode-half {{
         flex: 1;
         display: flex;
-        justify-content: center;
     }}
-    .st-key-switch_prog_btn button,
-    .st-key-switch_print_btn button {{
-        background: transparent !important;
-        background-color: transparent !important;
-        border: none !important;
-        box-shadow: none !important;
+    .split-mode-half:first-child {{
+        border-right: 1px solid rgba(107, 114, 128, 0.45);
+    }}
+    .st-key-seg_prog_btn button,
+    .st-key-seg_print_btn button {{
         width: 100% !important;
-        height: 36px !important;
-        padding: 0 !important;
-        border-radius: 999px !important;
-        font-size: 15px !important;
-        font-weight: 800 !important;
-        transition: color 0.2s ease !important;
-    }}
-    .st-key-switch_prog_btn button {{
-        color: {pill_inactive_txt if is_print else pill_active_txt} !important;
-    }}
-    .st-key-switch_print_btn button {{
-        color: {pill_active_txt if is_print else pill_inactive_txt} !important;
-    }}
-    .st-key-switch_prog_btn button:hover,
-    .st-key-switch_print_btn button:hover {{
-        background: transparent !important;
-        background-color: transparent !important;
+        height: 48px !important;
+        padding: 0 16px !important;
+        margin: 0 !important;
+        border: none !important;
+        border-radius: 0 !important;
         box-shadow: none !important;
+        font-size: 16px !important;
+        font-weight: 700 !important;
+        transition: background-color 0.18s ease, color 0.18s ease !important;
+    }}
+    .st-key-seg_prog_btn button {{
+        background-color: {prog_bg} !important;
+        color: {prog_txt} !important;
+    }}
+    .st-key-seg_print_btn button {{
+        background-color: {print_bg} !important;
+        color: {print_txt} !important;
+    }}
+    .st-key-seg_prog_btn button:hover,
+    .st-key-seg_print_btn button:hover {{
+        box-shadow: none !important;
+        filter: brightness(0.97);
     }}
 
     .brand-logo-container {{
         text-align: center;
-        margin-bottom: 25px;
+        margin-bottom: 6px;
     }}
     .brand-logo {{
         font-family: 'Arial Black', sans-serif;
@@ -750,30 +742,30 @@ st.markdown(
     unsafe_allow_html=True,
 )
 
+# Split segmented bar direct taht logo (Prog | Print)
+st.markdown('<div class="split-mode-wrap"><div class="split-mode-box">', unsafe_allow_html=True)
+sm_c1, sm_c2 = st.columns([1, 1], gap=None)
+with sm_c1:
+    st.markdown('<div class="split-mode-half">', unsafe_allow_html=True)
+    if st.button("Prog", key="seg_prog_btn"):
+        if st.session_state.active_mode != "Prog":
+            st.session_state.active_mode = "Prog"
+            st.rerun()
+    st.markdown('</div>', unsafe_allow_html=True)
+with sm_c2:
+    st.markdown('<div class="split-mode-half">', unsafe_allow_html=True)
+    if st.button("Print", key="seg_print_btn"):
+        if st.session_state.active_mode != "Print":
+            st.session_state.active_mode = "Print"
+            st.rerun()
+    st.markdown('</div>', unsafe_allow_html=True)
+st.markdown('</div></div>', unsafe_allow_html=True)
+
+st.markdown("---")
+
 data = load_synthese_data(EXCEL_FILE)
 if data is None:
     st.error(f"❌ L-fichier '{EXCEL_FILE}' ma l9inahch f nfs l-dossier dyal `app.py`.")
 else:
     cond_choices = data["cond_options"]
     render_main_window(st.session_state.active_mode, data, cond_choices)
-
-st.markdown("---")
-
-# Sliding pill switcher at the bottom (Prog <-> Print)
-st.markdown('<div class="prog-print-outer"><div class="prog-print-track"><div class="prog-print-slider"></div>', unsafe_allow_html=True)
-p_col1, p_col2 = st.columns([1, 1], gap="small")
-with p_col1:
-    st.markdown('<div class="prog-print-btn-wrap">', unsafe_allow_html=True)
-    if st.button("Prog", key="switch_prog_btn"):
-        if st.session_state.active_mode != "Prog":
-            st.session_state.active_mode = "Prog"
-            st.rerun()
-    st.markdown('</div>', unsafe_allow_html=True)
-with p_col2:
-    st.markdown('<div class="prog-print-btn-wrap">', unsafe_allow_html=True)
-    if st.button("Print", key="switch_print_btn"):
-        if st.session_state.active_mode != "Print":
-            st.session_state.active_mode = "Print"
-            st.rerun()
-    st.markdown('</div>', unsafe_allow_html=True)
-st.markdown('</div></div>', unsafe_allow_html=True)
