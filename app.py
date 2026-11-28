@@ -5,6 +5,7 @@ import re
 import openpyxl
 from openpyxl.styles import Font, PatternFill, Alignment, Border, Side
 import streamlit as st
+import streamlit.components.v1 as components
 
 st.set_page_config(page_title="P1310 PDB DG.TR11", page_icon="🇱", layout="centered")
 
@@ -13,6 +14,11 @@ if "light_mode" not in st.session_state:
 
 if "active_mode" not in st.session_state:
     st.session_state.active_mode = "Prog"
+
+# Sync mode via query param mnin kayt-glisser / kayt-clika l-slider
+qp_mode = st.query_params.get("mode")
+if qp_mode in ("Prog", "Print") and st.session_state.active_mode != qp_mode:
+    st.session_state.active_mode = qp_mode
 
 # Top bar sghira fiha Moon / Sun toggle button 3la limn
 _, top_btn_col = st.columns([6, 1.4])
@@ -36,10 +42,6 @@ if st.session_state.light_mode:
     toggle_bg = "#f1f5f9"
     toggle_text = "#0f172a"
     toggle_border = "#cbd5e1"
-    seg_track_bg = "#2563eb"
-    seg_active_bg = "#ffffff"
-    seg_active_text = "#1d4ed8"
-    seg_inactive_text = "#ffffff"
     logo_color = "#13294b"
     sub_color = "#475569"
     th_bg = "#e2e8f0"
@@ -49,6 +51,10 @@ if st.session_state.light_mode:
     td_color = "#1e293b"
     td_border = "#e2e8f0"
     hr_color = "#e2e8f0"
+    slider_track_bg = "#2563eb"
+    slider_thumb_bg = "#ffffff"
+    slider_active_txt = "#1d4ed8"
+    slider_inactive_txt = "#ffffff"
 else:
     bg_color = "#0b0f19"
     text_color = "#e2e8f0"
@@ -63,10 +69,6 @@ else:
     toggle_bg = "#111827"
     toggle_text = "#f3f4f6"
     toggle_border = "#1f2937"
-    seg_track_bg = "#2563eb"
-    seg_active_bg = "#0f172a"
-    seg_active_text = "#60a5fa"
-    seg_inactive_text = "#ffffff"
     logo_color = "#ffffff"
     sub_color = "#94a3b8"
     th_bg = "#1e293b"
@@ -76,9 +78,10 @@ else:
     td_color = "#cbd5e1"
     td_border = "#1e293b"
     hr_color = "#1f2937"
-
-prog_is_active = st.session_state.active_mode == "Prog"
-print_is_active = st.session_state.active_mode == "Print"
+    slider_track_bg = "#2563eb"
+    slider_thumb_bg = "#0b0f19"
+    slider_active_txt = "#60a5fa"
+    slider_inactive_txt = "#ffffff"
 
 st.markdown(f"""
     <style>
@@ -118,9 +121,8 @@ st.markdown(f"""
         border-radius: 8px !important;
     }}
 
-    div.stButton > button[kind="secondary"],
-    div.stButton > button[kind="primary"],
-    div.stButton > button:first-child,
+    /* Action buttons ("Press to Continue") & Download buttons */
+    div.stButton > button,
     div[data-testid="stDownloadButton"] > button {{
         background-color: #2563eb !important;
         color: #ffffff !important;
@@ -131,12 +133,13 @@ st.markdown(f"""
         border-radius: 8px !important;
         transition: all 0.2s ease !important;
     }}
-    div.stButton > button:first-child:hover,
+    div.stButton > button:hover,
     div[data-testid="stDownloadButton"] > button:hover {{
         background-color: #1d4ed8 !important;
         box-shadow: 0 0 12px rgba(37, 99, 235, 0.5) !important;
     }}
 
+    /* Theme toggle pill button */
     .st-key-theme_toggle_btn button {{
         background-color: {toggle_bg} !important;
         color: {toggle_text} !important;
@@ -150,50 +153,9 @@ st.markdown(f"""
         box-shadow: none !important;
     }}
 
-    /* Pill segmented switcher under logo */
-    .mode-switch-wrapper {{
-        display: flex;
-        justify-content: center;
-        margin: 12px auto 14px auto;
-    }}
-    .mode-pill-track {{
-        display: inline-flex;
-        align-items: center;
-        background-color: {seg_track_bg};
-        padding: 4px;
-        border-radius: 999px;
-        gap: 4px;
-        box-shadow: 0 4px 14px rgba(37, 99, 235, 0.25);
-    }}
-    .st-key-mode_btn_prog button,
-    .st-key-mode_btn_print button {{
-        width: auto !important;
-        min-width: 118px !important;
-        padding: 8px 24px !important;
-        border-radius: 999px !important;
-        font-size: 15px !important;
-        font-weight: 800 !important;
-        border: none !important;
-        box-shadow: none !important;
-        transition: all 0.2s ease !important;
-    }}
-    .st-key-mode_btn_prog button {{
-        background-color: {seg_active_bg if prog_is_active else "transparent"} !important;
-        color: {seg_active_text if prog_is_active else seg_inactive_text} !important;
-    }}
-    .st-key-mode_btn_print button {{
-        background-color: {seg_active_bg if print_is_active else "transparent"} !important;
-        color: {seg_active_text if print_is_active else seg_inactive_text} !important;
-    }}
-    .st-key-mode_btn_prog button:hover,
-    .st-key-mode_btn_print button:hover {{
-        box-shadow: none !important;
-        opacity: 0.95;
-    }}
-
     .brand-logo-container {{
         text-align: center;
-        margin-bottom: 8px;
+        margin-bottom: 6px;
     }}
     .brand-logo {{
         font-family: 'Arial Black', sans-serif;
@@ -535,6 +497,141 @@ def extract_entered_refs_display(lines, data):
     return " / ".join(refs_out) if refs_out else "-"
 
 
+def render_sliding_mode_switch(current_mode):
+    is_print = current_mode == "Print"
+    thumb_left = "50%" if is_print else "4px"
+    prog_color = slider_inactive_txt if is_print else slider_active_txt
+    print_color = slider_active_txt if is_print else slider_inactive_txt
+
+    html_code = f"""
+    <div style="display:flex; justify-content:center; align-items:center; width:100%; height:56px; user-select:none;">
+      <div id="pillTrack" style="
+        position:relative;
+        display:flex;
+        align-items:center;
+        width:260px;
+        height:44px;
+        background:{slider_track_bg};
+        border-radius:999px;
+        padding:4px;
+        box-sizing:border-box;
+        cursor:grab;
+        box-shadow:0 4px 14px rgba(37,99,235,0.28);
+      ">
+        <div id="pillThumb" style="
+          position:absolute;
+          top:4px;
+          left:{thumb_left};
+          width:calc(50% - 4px);
+          height:calc(100% - 8px);
+          background:{slider_thumb_bg};
+          border-radius:999px;
+          transition:left 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+          box-shadow:0 2px 6px rgba(0,0,0,0.2);
+          pointer-events:none;
+        "></div>
+
+        <div id="optProg" style="
+          position:relative;
+          z-index:2;
+          flex:1;
+          text-align:center;
+          font-family:'Segoe UI', sans-serif;
+          font-size:15px;
+          font-weight:800;
+          color:{prog_color};
+          transition:color 0.2s ease;
+        ">Prog</div>
+
+        <div id="optPrint" style="
+          position:relative;
+          z-index:2;
+          flex:1;
+          text-align:center;
+          font-family:'Segoe UI', sans-serif;
+          font-size:15px;
+          font-weight:800;
+          color:{print_color};
+          transition:color 0.2s ease;
+        ">Print</div>
+      </div>
+    </div>
+
+    <script>
+      (function() {{
+        const track = document.getElementById("pillTrack");
+        const thumb = document.getElementById("pillThumb");
+        const optProg = document.getElementById("optProg");
+        const optPrint = document.getElementById("optPrint");
+        let current = "{current_mode}";
+        let dragging = false;
+        let startX = 0;
+
+        function applyVisual(modeVal) {{
+          const toPrint = modeVal === "Print";
+          thumb.style.left = toPrint ? "calc(50%)" : "4px";
+          optProg.style.color = toPrint ? "{slider_inactive_txt}" : "{slider_active_txt}";
+          optPrint.style.color = toPrint ? "{slider_active_txt}" : "{slider_inactive_txt}";
+        }}
+
+        function selectMode(nextMode) {{
+          applyVisual(nextMode);
+          if (nextMode === current) return;
+          current = nextMode;
+          try {{
+            const parentWin = window.parent;
+            const url = new URL(parentWin.location.href);
+            url.searchParams.set("mode", nextMode);
+            parentWin.history.replaceState({{}}, "", url.toString());
+            parentWin.location.href = url.toString();
+          }} catch (e) {{}}
+        }}
+
+        optProg.addEventListener("click", (ev) => {{
+          ev.stopPropagation();
+          selectMode("Prog");
+        }});
+
+        optPrint.addEventListener("click", (ev) => {{
+          ev.stopPropagation();
+          selectMode("Print");
+        }});
+
+        track.addEventListener("pointerdown", (ev) => {{
+          dragging = true;
+          startX = ev.clientX;
+          thumb.style.transition = "none";
+          track.setPointerCapture(ev.pointerId);
+        }});
+
+        track.addEventListener("pointermove", (ev) => {{
+          if (!dragging) return;
+          const dx = ev.clientX - startX;
+          const maxShift = (track.clientWidth - 8) / 2;
+          let basePx = current === "Print" ? maxShift : 0;
+          let nextPx = Math.max(0, Math.min(maxShift, basePx + dx));
+          thumb.style.left = (4 + nextPx) + "px";
+        }});
+
+        track.addEventListener("pointerup", (ev) => {{
+          if (!dragging) return;
+          dragging = false;
+          thumb.style.transition = "left 0.24s cubic-bezier(0.22, 1, 0.36, 1)";
+          const dx = ev.clientX - startX;
+          if (Math.abs(dx) > 18) {{
+            selectMode(dx > 0 ? "Print" : "Prog");
+          }} else {{
+            const rect = track.getBoundingClientRect();
+            const relX = ev.clientX - rect.left;
+            selectMode(relX > rect.width / 2 ? "Print" : "Prog");
+          }}
+        }});
+      }})();
+    </script>
+    """
+    components.html(html_code, height=62)
+
+
 def render_main_window(mode_name, data, cond_choices):
     st.markdown("### 📝 Write down the reference with quantity :")
     input_text = st.text_area(
@@ -728,18 +825,8 @@ st.markdown(
     unsafe_allow_html=True,
 )
 
-# Pill switcher direct taht l-logo
-st.markdown('<div class="mode-switch-wrapper"><div class="mode-pill-track">', unsafe_allow_html=True)
-pill_c1, pill_c2 = st.columns([1, 1], gap="small")
-with pill_c1:
-    if st.button("Prog", key="mode_btn_prog"):
-        st.session_state.active_mode = "Prog"
-        st.rerun()
-with pill_c2:
-    if st.button("Print", key="mode_btn_print"):
-        st.session_state.active_mode = "Print"
-        st.rerun()
-st.markdown('</div></div>', unsafe_allow_html=True)
+# Sliding pill switch direct taht l-logo (Prog <-> Print)
+render_sliding_mode_switch(st.session_state.active_mode)
 
 st.markdown("---")
 
