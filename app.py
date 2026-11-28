@@ -149,17 +149,26 @@ st.markdown(f"""
         box-shadow: none !important;
     }}
 
-    /* Close Prog & Print buttons directly under logo */
-    .st-key-mode_prog_btn,
-    .st-key-mode_print_btn {{
+    /* Keep Prog & Print side-by-side and close on both PC and phone */
+    [data-testid="stHorizontalBlock"]:has(.st-key-mode_prog_btn) {{
         display: flex !important;
+        flex-direction: row !important;
+        flex-wrap: nowrap !important;
         justify-content: center !important;
+        align-items: center !important;
+        gap: 10px !important;
+        width: 100% !important;
+    }}
+    [data-testid="stHorizontalBlock"]:has(.st-key-mode_prog_btn) > [data-testid="stColumn"] {{
+        flex: 0 0 auto !important;
+        width: auto !important;
+        min-width: 0 !important;
     }}
     .st-key-mode_prog_btn button,
     .st-key-mode_print_btn button {{
-        width: 110px !important;
-        min-width: 110px !important;
-        padding: 8px 16px !important;
+        width: 106px !important;
+        min-width: 106px !important;
+        padding: 8px 14px !important;
         border-radius: 10px !important;
         font-size: 14px !important;
         font-weight: 800 !important;
@@ -711,8 +720,8 @@ st.markdown(
     unsafe_allow_html=True,
 )
 
-# زرّا Prog و Print متقاربين مباشرة تحت الشعار
-_, m_col1, m_col2, _ = st.columns([2.2, 1, 1, 2.2], gap="small")
+# زرّا Prog و Print متقاربين وجنب بعضهم تحت الشعار في PC والهاتف
+m_col1, m_col2 = st.columns([1, 1], gap="small")
 with m_col1:
     if st.button("Prog", key="mode_prog_btn"):
         if st.session_state.active_mode != "Prog":
