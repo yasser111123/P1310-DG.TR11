@@ -46,7 +46,8 @@ if st.session_state.light_mode:
     td_border = "#e2e8f0"
     hr_color = "#e2e8f0"
     inactive_mode_bg = "#e2e8f0"
-    inactive_mode_txt = "#0f172a"
+    inactive_mode_txt = "#475569"
+    inactive_mode_border = "#cbd5e1"
     warn_bg = "#fef3c7"
     warn_border = "#f59e0b"
     warn_text = "#78350f"
@@ -73,17 +74,40 @@ else:
     td_color = "#cbd5e1"
     td_border = "#1e293b"
     hr_color = "#1f2937"
-    inactive_mode_bg = "#1e293b"
-    inactive_mode_txt = "#cbd5e1"
+    inactive_mode_bg = "#161e2e"
+    inactive_mode_txt = "#94a3b8"
+    inactive_mode_border = "#334155"
     warn_bg = "#2d2208"
     warn_border = "#d97706"
     warn_text = "#fde68a"
 
 is_print = st.session_state.active_mode == "Print"
-prog_bg = inactive_mode_bg if is_print else "#2563eb"
-prog_txt = inactive_mode_txt if is_print else "#ffffff"
-print_bg = "#2563eb" if is_print else inactive_mode_bg
-print_txt = "#ffffff" if is_print else inactive_mode_txt
+
+# Distinct active colors for Prog vs Print
+if not is_print:
+    prog_bg = "#2563eb"       # Bright Blue when in Prog
+    prog_txt = "#ffffff"
+    prog_border = "#60a5fa"
+    prog_shadow = "0 0 14px rgba(37, 99, 235, 0.55)"
+
+    print_bg = inactive_mode_bg
+    print_txt = inactive_mode_txt
+    print_border = inactive_mode_border
+    print_shadow = "none"
+    mode_badge_color = "#3b82f6"
+    mode_badge_text = "PROG"
+else:
+    prog_bg = inactive_mode_bg
+    prog_txt = inactive_mode_txt
+    prog_border = inactive_mode_border
+    prog_shadow = "none"
+
+    print_bg = "#7c3aed"      # Distinct Violet/Purple when in Print
+    print_txt = "#ffffff"
+    print_border = "#a78bfa"
+    print_shadow = "0 0 14px rgba(124, 58, 237, 0.55)"
+    mode_badge_color = "#8b5cf6"
+    mode_badge_text = "PRINT"
 
 st.markdown(f"""
     <style>
@@ -189,21 +213,50 @@ st.markdown(f"""
     }}
     .st-key-mode_prog_btn button,
     .st-key-mode_print_btn button {{
-        width: 106px !important;
-        min-width: 106px !important;
-        padding: 8px 14px !important;
+        width: 112px !important;
+        min-width: 112px !important;
+        padding: 9px 14px !important;
         border-radius: 10px !important;
         font-size: 14px !important;
         font-weight: 800 !important;
-        box-shadow: none !important;
+        transition: all 0.2s ease !important;
     }}
     .st-key-mode_prog_btn button {{
         background-color: {prog_bg} !important;
         color: {prog_txt} !important;
+        border: 1.5px solid {prog_border} !important;
+        box-shadow: {prog_shadow} !important;
+    }}
+    .st-key-mode_prog_btn button:hover {{
+        background-color: {prog_bg} !important;
+        opacity: 0.92;
     }}
     .st-key-mode_print_btn button {{
         background-color: {print_bg} !important;
         color: {print_txt} !important;
+        border: 1.5px solid {print_border} !important;
+        box-shadow: {print_shadow} !important;
+    }}
+    .st-key-mode_print_btn button:hover {{
+        background-color: {print_bg} !important;
+        opacity: 0.92;
+    }}
+
+    .active-mode-indicator {{
+        text-align: center;
+        margin-top: 8px;
+        font-family: 'Consolas', monospace;
+        font-size: 12px;
+        font-weight: 700;
+        letter-spacing: 1px;
+    }}
+    .active-mode-dot {{
+        display: inline-block;
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        background-color: {mode_badge_color};
+        margin-right: 6px;
     }}
 
     .brand-logo-container {{
@@ -830,6 +883,11 @@ with m_col2:
         if st.session_state.active_mode != "Print":
             st.session_state.active_mode = "Print"
             st.rerun()
+
+st.markdown(
+    f'<div class="active-mode-indicator"><span class="active-mode-dot"></span>ACTIVE MODE: {mode_badge_text}</div>',
+    unsafe_allow_html=True,
+)
 
 st.markdown("---")
 
