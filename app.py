@@ -222,9 +222,16 @@ st.markdown(f"""
         box-shadow: none !important;
     }}
     /* hide the radio circle (everything in the label except the text) */
-    .st-key-mode_toggle label > div:not([data-testid="stMarkdownContainer"]),
-    .st-key-mode_toggle label > span {{
+    .st-key-mode_toggle label > *:not(input):not(:has([data-testid="stMarkdownContainer"])) {{
         display: none !important;
+    }}
+    .st-key-mode_toggle label > *:has([data-testid="stMarkdownContainer"]) {{
+        display: flex !important;
+        justify-content: center !important;
+        align-items: center !important;
+        width: 100% !important;
+        margin: 0 !important;
+        padding: 0 !important;
     }}
     .st-key-mode_toggle label input {{
         position: absolute !important;
