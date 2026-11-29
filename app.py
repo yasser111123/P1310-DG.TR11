@@ -249,6 +249,32 @@ CAROUSEL_OPTIONS = ["CAROUSEL 1", "CAROUSEL 2", "CAROUSEL 3", "CAROUSEL 4"]
 SHIFT_OPTIONS = ["Matin", "AM"]
 
 
+def sanitize_filename_part(text):
+    cleaned = re.sub(r"[^A-Za-z0-9_-]+", "_", str(text or "").strip())
+    return cleaned.strip("_")
+
+
+def build_print_xlsx_filename(carousel_val, shift_val, matched_refs_text, dt_obj):
+    parts = ["P1310_PDB_DG"]
+    c_part = sanitize_filename_part(carousel_val)
+    s_part = sanitize_filename_part(shift_val)
+    if c_part:
+        parts.append(c_part)
+    if s_part:
+        parts.append(s_part)
+
+    if matched_refs_text and matched_refs_text != "-":
+        ref_tokens = [sanitize_filename_part(r) for r in matched_refs_text.splitlines() if sanitize_filename_part(r)]
+        if ref_tokens:
+            refs_joined = "-".join(ref_tokens[:3])
+            if len(ref_tokens) > 3:
+                refs_joined += f"_plus{len(ref_tokens) - 3}"
+            parts.append(refs_joined[:45])
+
+    parts.append(dt_obj.strftime("%Y-%m-%d_%H-%M-%S"))
+    return "_".join(parts) + ".xlsx"
+
+
 def clean_digits(val):
     if val is None:
         return ""
@@ -775,12 +801,13 @@ def render_main_window(mode_name, data, cond_choices):
             top_banner_lines=top_banner,
             title_banner="P1310 PDB DG",
         )
+        smart_print_filename = build_print_xlsx_filename(carousel_val, shift_val, ref_val_stacked, now_dt)
         sum_btn_col, _ = st.columns([1.2, 1])
         with sum_btn_col:
             st.download_button(
                 label="📥 Export Versions & Qty (.xlsx)",
                 data=summary_xlsx,
-                file_name=f"DG_TR11_{mode_name}_Versions_And_Quantity.xlsx",
+                file_name=smart_print_filename,
                 mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
                 key=f"export_summary_xlsx_{mode_name}",
             )
