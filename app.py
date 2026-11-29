@@ -45,8 +45,6 @@ if st.session_state.light_mode:
     td_color = "#1e293b"
     td_border = "#e2e8f0"
     hr_color = "#e2e8f0"
-    inactive_mode_bg = "#e2e8f0"
-    inactive_mode_txt = "#0f172a"
     warn_bg = "#fef3c7"
     warn_border = "#f59e0b"
     warn_text = "#78350f"
@@ -73,17 +71,9 @@ else:
     td_color = "#cbd5e1"
     td_border = "#1e293b"
     hr_color = "#1f2937"
-    inactive_mode_bg = "#1e293b"
-    inactive_mode_txt = "#cbd5e1"
     warn_bg = "#2d2208"
     warn_border = "#d97706"
     warn_text = "#fde68a"
-
-is_print = st.session_state.active_mode == "Print"
-prog_bg = inactive_mode_bg if is_print else "#2563eb"
-prog_txt = inactive_mode_txt if is_print else "#ffffff"
-print_bg = "#2563eb" if is_print else inactive_mode_bg
-print_txt = "#ffffff" if is_print else inactive_mode_txt
 
 st.markdown(f"""
     <style>
@@ -172,38 +162,62 @@ st.markdown(f"""
         box-shadow: none !important;
     }}
 
-    /* Keep Prog & Print side-by-side and close on both PC and phone */
-    [data-testid="stHorizontalBlock"]:has(.st-key-mode_prog_btn) {{
+    /* ===== Sliding Prog / Print toggle ===== */
+    .st-key-mode_toggle {{
         display: flex !important;
-        flex-direction: row !important;
-        flex-wrap: nowrap !important;
+        justify-content: center !important;
+    }}
+    .st-key-mode_toggle div[role="radiogroup"] {{
+        position: relative !important;
+        display: grid !important;
+        grid-template-columns: 1fr 1fr !important;
+        gap: 0 !important;
+        width: 260px !important;
+        padding: 5px !important;
+        background: #2563eb !important;
+        border-radius: 999px !important;
+        margin: 0 auto !important;
+    }}
+    /* the sliding white pill */
+    .st-key-mode_toggle div[role="radiogroup"]::before {{
+        content: "";
+        position: absolute;
+        top: 5px;
+        left: 5px;
+        width: calc(50% - 5px);
+        height: calc(100% - 10px);
+        background: #ffffff;
+        border-radius: 999px;
+        box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25);
+        transition: transform 0.3s ease;
+        z-index: 0;
+    }}
+    .st-key-mode_toggle div[role="radiogroup"]:has(label:nth-child(2) input:checked)::before {{
+        transform: translateX(100%);
+    }}
+    .st-key-mode_toggle label {{
+        position: relative !important;
+        z-index: 1 !important;
         justify-content: center !important;
         align-items: center !important;
-        gap: 10px !important;
-        width: 100% !important;
+        margin: 0 !important;
+        padding: 8px 0 !important;
+        cursor: pointer !important;
     }}
-    [data-testid="stHorizontalBlock"]:has(.st-key-mode_prog_btn) > [data-testid="stColumn"] {{
-        flex: 0 0 auto !important;
-        width: auto !important;
-        min-width: 0 !important;
+    /* hide the radio circle */
+    .st-key-mode_toggle label > div:first-child {{
+        display: none !important;
     }}
-    .st-key-mode_prog_btn button,
-    .st-key-mode_print_btn button {{
-        width: 106px !important;
-        min-width: 106px !important;
-        padding: 8px 14px !important;
-        border-radius: 10px !important;
-        font-size: 14px !important;
+    .st-key-mode_toggle label p {{
+        color: #ffffff !important;
         font-weight: 800 !important;
-        box-shadow: none !important;
+        font-size: 15px !important;
+        text-align: center !important;
+        margin: 0 !important;
+        transition: color 0.3s ease;
     }}
-    .st-key-mode_prog_btn button {{
-        background-color: {prog_bg} !important;
-        color: {prog_txt} !important;
-    }}
-    .st-key-mode_print_btn button {{
-        background-color: {print_bg} !important;
-        color: {print_txt} !important;
+    .st-key-mode_toggle label:has(input:checked) p {{
+        color: #2563eb !important;
     }}
 
     .brand-logo-container {{
@@ -818,18 +832,15 @@ st.markdown(
     unsafe_allow_html=True,
 )
 
-# Prog and Print buttons side-by-side under the logo on both PC and mobile
-m_col1, m_col2 = st.columns([1, 1], gap="small")
-with m_col1:
-    if st.button("Prog", key="mode_prog_btn"):
-        if st.session_state.active_mode != "Prog":
-            st.session_state.active_mode = "Prog"
-            st.rerun()
-with m_col2:
-    if st.button("Print", key="mode_print_btn"):
-        if st.session_state.active_mode != "Print":
-            st.session_state.active_mode = "Print"
-            st.rerun()
+# Sliding Prog / Print toggle under the logo (container key gives the CSS hook .st-key-mode_toggle)
+with st.container(key="mode_toggle"):
+    st.radio(
+        "Mode",
+        options=["Prog", "Print"],
+        horizontal=True,
+        label_visibility="collapsed",
+        key="active_mode",
+    )
 
 st.markdown("---")
 
