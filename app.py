@@ -33,10 +33,6 @@ if st.session_state.light_mode:
     select_bg = "#f8fafc"
     select_text = "#0f172a"
     select_border = "#cbd5e1"
-    deselect_bg = "#f1f5f9"
-    deselect_text = "#0f172a"
-    deselect_border = "#cbd5e1"
-    deselect_hover_bg = "#e2e8f0"
     toggle_bg = "#f1f5f9"
     toggle_text = "#0f172a"
     toggle_border = "#cbd5e1"
@@ -65,10 +61,6 @@ else:
     select_bg = "#111827"
     select_text = "#f3f4f6"
     select_border = "#1f2937"
-    deselect_bg = "#111827"
-    deselect_text = "#f3f4f6"
-    deselect_border = "#334155"
-    deselect_hover_bg = "#1e293b"
     toggle_bg = "#111827"
     toggle_text = "#f3f4f6"
     toggle_border = "#1f2937"
@@ -166,25 +158,6 @@ st.markdown(f"""
         box-shadow: 0 0 12px rgba(37, 99, 235, 0.5) !important;
     }}
 
-    /* Deselect The EPS button matching the select control feel */
-    .st-key-deselect_ep_Prog button,
-    .st-key-deselect_ep_Print button {{
-        background-color: {deselect_bg} !important;
-        color: {deselect_text} !important;
-        border: 1px solid {deselect_border} !important;
-        padding: 9px 12px !important;
-        border-radius: 8px !important;
-        font-size: 14px !important;
-        font-weight: 600 !important;
-        box-shadow: none !important;
-    }}
-    .st-key-deselect_ep_Prog button:hover,
-    .st-key-deselect_ep_Print button:hover {{
-        background-color: {deselect_hover_bg} !important;
-        border-color: #3b82f6 !important;
-        box-shadow: none !important;
-    }}
-
     /* Theme toggle pill button */
     .st-key-theme_toggle_btn button {{
         background-color: {toggle_bg} !important;
@@ -274,10 +247,6 @@ SHEET_NAME = "Synthese"
 
 CAROUSEL_OPTIONS = ["CAROUSEL 1", "CAROUSEL 2", "CAROUSEL 3", "CAROUSEL 4"]
 SHIFT_OPTIONS = ["Matin", "AM"]
-
-
-def clear_ep_selection(ep_key):
-    st.session_state[ep_key] = []
 
 
 def clean_digits(val):
@@ -507,10 +476,14 @@ def load_synthese_data(excel_path):
     }
 
 
-def compute_matches(lines, selected_conds, data):
+def compute_matches(lines, selected_conds, deselected_conds, data):
     matches_table = []
     cond_ver_qty = {}
     total_qty = 0
+
+    selected_set = set(selected_conds or [])
+    deselected_set = set(deselected_conds or [])
+    has_ep_filter = bool(selected_set or deselected_set)
 
     for line in lines:
         qty, raw_ref = extract_ref_and_qty(line)
@@ -532,7 +505,9 @@ def compute_matches(lines, selected_conds, data):
 
         for row in data["rows"]:
             cond_name = row["cond"]
-            if selected_conds and cond_name not in selected_conds:
+            if selected_set and cond_name not in selected_set:
+                continue
+            if deselected_set and cond_name in deselected_set:
                 continue
 
             for active in row["active_refs"]:
@@ -550,7 +525,7 @@ def compute_matches(lines, selected_conds, data):
                         "Qty": qty,
                     })
 
-        if not found_any_row and not selected_conds:
+        if not found_any_row and not has_ep_filter:
             matches_table.append({
                 "Input": search_d,
                 "Reference": matched_cols[0]["full_ref"],
@@ -610,9 +585,10 @@ def render_main_window(mode_name, data, cond_choices):
     selected_carousel = None
     selected_shift = None
     ep_key = f"filter_ep_{mode_name}"
+    deselect_ep_key = f"deselect_ep_{mode_name}"
 
     if mode_name == "Prog":
-        col_btn, col_filter, col_deselect = st.columns([1.2, 1, 0.85])
+        col_btn, col_filter, col_deselect = st.columns([1.2, 1, 1])
         with col_btn:
             run_clicked = st.button("Press to Continue ", key=f"run_btn_{mode_name}")
         with col_filter:
@@ -624,14 +600,15 @@ def render_main_window(mode_name, data, cond_choices):
                 key=ep_key,
             )
         with col_deselect:
-            st.button(
-                "Deselect The EPS",
-                key=f"deselect_ep_{mode_name}",
-                on_click=clear_ep_selection,
-                args=(ep_key,),
+            deselected_conds = st.multiselect(
+                "Deselect EP",
+                options=cond_choices,
+                placeholder="Deselect The EPS",
+                label_visibility="collapsed",
+                key=deselect_ep_key,
             )
     else:
-        row1_btn, row1_ep, row1_deselect = st.columns([1.2, 1, 0.85])
+        row1_btn, row1_ep, row1_deselect = st.columns([1.2, 1, 1])
         with row1_btn:
             run_clicked = st.button("Press to Continue ", key=f"run_btn_{mode_name}")
         with row1_ep:
@@ -643,11 +620,12 @@ def render_main_window(mode_name, data, cond_choices):
                 key=ep_key,
             )
         with row1_deselect:
-            st.button(
-                "Deselect The EPS",
-                key=f"deselect_ep_{mode_name}",
-                on_click=clear_ep_selection,
-                args=(ep_key,),
+            deselected_conds = st.multiselect(
+                "Deselect EP",
+                options=cond_choices,
+                placeholder="Deselect The EPS",
+                label_visibility="collapsed",
+                key=deselect_ep_key,
             )
 
         row2_carousel, row2_shift = st.columns([1, 1])
@@ -676,7 +654,7 @@ def render_main_window(mode_name, data, cond_choices):
         return
 
     lines = [ln.strip() for ln in input_text.strip().splitlines() if ln.strip()]
-    matches_table, cond_ver_qty, total_qty = compute_matches(lines, selected_conds, data)
+    matches_table, cond_ver_qty, total_qty = compute_matches(lines, selected_conds, deselected_conds, data)
     unmatched_refs = find_unmatched_refs(lines, data)
 
     st.markdown("---")
