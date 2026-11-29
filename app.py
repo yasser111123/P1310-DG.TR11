@@ -162,8 +162,17 @@ st.markdown(f"""
         box-shadow: none !important;
     }}
 
-    /* ===== Sliding Prog / Print toggle ===== */
+    /* ===== Sliding Prog / Print toggle (centered under the logo) ===== */
     .st-key-mode_toggle {{
+        display: flex !important;
+        flex-direction: column !important;
+        align-items: center !important;
+        justify-content: center !important;
+        width: 100% !important;
+    }}
+    .st-key-mode_toggle [data-testid="stRadio"],
+    .st-key-mode_toggle [data-testid="stElementContainer"] {{
+        width: auto !important;
         display: flex !important;
         justify-content: center !important;
     }}
@@ -192,23 +201,41 @@ st.markdown(f"""
         transition: transform 0.3s ease;
         z-index: 0;
     }}
-    .st-key-mode_toggle div[role="radiogroup"]:has(label:nth-child(2) input:checked)::before {{
+    /* Print selected -> pill slides to the right */
+    .st-key-mode_toggle div[role="radiogroup"]:has(label:last-of-type :is(input:checked, input[aria-checked="true"]))::before {{
         transform: translateX(100%);
     }}
     .st-key-mode_toggle label {{
         position: relative !important;
         z-index: 1 !important;
+        display: flex !important;
         justify-content: center !important;
         align-items: center !important;
         margin: 0 !important;
         padding: 8px 0 !important;
         cursor: pointer !important;
+        background: transparent !important;
+        border-radius: 999px !important;
     }}
-    /* hide the radio circle */
-    .st-key-mode_toggle label > div:first-child {{
+    .st-key-mode_toggle label:focus-within {{
+        outline: none !important;
+        box-shadow: none !important;
+    }}
+    /* hide the radio circle (everything in the label except the text) */
+    .st-key-mode_toggle label > div:not([data-testid="stMarkdownContainer"]),
+    .st-key-mode_toggle label > span {{
         display: none !important;
     }}
-    .st-key-mode_toggle label p {{
+    .st-key-mode_toggle label input {{
+        position: absolute !important;
+        opacity: 0 !important;
+        width: 0 !important;
+        height: 0 !important;
+    }}
+    .st-key-mode_toggle label [data-testid="stMarkdownContainer"] {{
+        background: transparent !important;
+    }}
+    .st-key-mode_toggle label [data-testid="stMarkdownContainer"] p {{
         color: #ffffff !important;
         font-weight: 800 !important;
         font-size: 15px !important;
@@ -216,7 +243,8 @@ st.markdown(f"""
         margin: 0 !important;
         transition: color 0.3s ease;
     }}
-    .st-key-mode_toggle label:has(input:checked) p {{
+    /* selected label text = blue (sits on the white pill) */
+    .st-key-mode_toggle label:has(:is(input:checked, input[aria-checked="true"])) [data-testid="stMarkdownContainer"] p {{
         color: #2563eb !important;
     }}
 
