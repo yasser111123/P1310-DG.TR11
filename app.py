@@ -463,14 +463,6 @@ def compute_matches(lines, selected_conds, data):
         search_d = clean_digits(raw_ref)
 
         if not search_d:
-            if not selected_conds:
-                matches_table.append({
-                    "Input": line,
-                    "Reference": "❌ Invalid",
-                    "EP": "-",
-                    "Version": "-",
-                    "Qty": qty,
-                })
             continue
 
         matched_cols = [
@@ -479,14 +471,6 @@ def compute_matches(lines, selected_conds, data):
         ]
 
         if not matched_cols:
-            if not selected_conds:
-                matches_table.append({
-                    "Input": search_d,
-                    "Reference": f"❌ {search_d} not found",
-                    "EP": "-",
-                    "Version": "-",
-                    "Qty": qty,
-                })
             continue
 
         matched_col_indices = {mc["col"] for mc in matched_cols}
