@@ -216,43 +216,39 @@ st.markdown(f"""
         cursor: pointer !important;
         background: transparent !important;
         border-radius: 999px !important;
+        min-height: 20px !important;
     }}
     .st-key-mode_toggle label:focus-within {{
         outline: none !important;
         box-shadow: none !important;
     }}
-    /* hide the radio circle (everything in the label except the text) */
-    .st-key-mode_toggle label > *:not(input):not(:has([data-testid="stMarkdownContainer"])) {{
-        display: none !important;
-    }}
-    .st-key-mode_toggle label > *:has([data-testid="stMarkdownContainer"]) {{
-        display: flex !important;
-        justify-content: center !important;
-        align-items: center !important;
-        width: 100% !important;
-        margin: 0 !important;
-        padding: 0 !important;
-    }}
-    .st-key-mode_toggle label input {{
+    /* hide ALL native content of the label (circle, input, text) - works in dark & light */
+    .st-key-mode_toggle label > * {{
         position: absolute !important;
         opacity: 0 !important;
         width: 0 !important;
         height: 0 !important;
+        overflow: hidden !important;
+        pointer-events: none !important;
     }}
-    .st-key-mode_toggle label [data-testid="stMarkdownContainer"] {{
-        background: transparent !important;
-    }}
-    .st-key-mode_toggle label [data-testid="stMarkdownContainer"] p {{
-        color: #ffffff !important;
-        font-weight: 800 !important;
-        font-size: 15px !important;
-        text-align: center !important;
-        margin: 0 !important;
+    /* draw our own text so it never depends on Streamlit's inner HTML */
+    .st-key-mode_toggle label::after {{
+        font-family: inherit;
+        font-weight: 800;
+        font-size: 15px;
+        line-height: 20px;
+        color: #ffffff;
         transition: color 0.3s ease;
     }}
+    .st-key-mode_toggle label:nth-of-type(1)::after {{
+        content: "Prog";
+    }}
+    .st-key-mode_toggle label:nth-of-type(2)::after {{
+        content: "Print";
+    }}
     /* selected label text = blue (sits on the white pill) */
-    .st-key-mode_toggle label:has(:is(input:checked, input[aria-checked="true"])) [data-testid="stMarkdownContainer"] p {{
-        color: #2563eb !important;
+    .st-key-mode_toggle label:has(:is(input:checked, input[aria-checked="true"]))::after {{
+        color: #2563eb;
     }}
 
     .brand-logo-container {{
