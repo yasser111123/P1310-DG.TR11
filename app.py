@@ -47,6 +47,9 @@ if st.session_state.light_mode:
     hr_color = "#e2e8f0"
     inactive_mode_bg = "#e2e8f0"
     inactive_mode_txt = "#0f172a"
+    warn_bg = "#fef3c7"
+    warn_border = "#f59e0b"
+    warn_text = "#78350f"
 else:
     bg_color = "#0b0f19"
     text_color = "#e2e8f0"
@@ -72,6 +75,9 @@ else:
     hr_color = "#1f2937"
     inactive_mode_bg = "#1e293b"
     inactive_mode_txt = "#cbd5e1"
+    warn_bg = "#2d2208"
+    warn_border = "#d97706"
+    warn_text = "#fde68a"
 
 is_print = st.session_state.active_mode == "Print"
 prog_bg = inactive_mode_bg if is_print else "#2563eb"
@@ -92,6 +98,23 @@ st.markdown(f"""
 
     hr {{
         border-color: {hr_color} !important;
+    }}
+
+    /* Clean readable warning box in both Light and Dark modes */
+    div[data-testid="stAlert"] {{
+        background-color: {warn_bg} !important;
+        border: 1px solid {warn_border} !important;
+        border-radius: 10px !important;
+        color: {warn_text} !important;
+    }}
+    div[data-testid="stAlert"] p,
+    div[data-testid="stAlert"] span,
+    div[data-testid="stAlert"] div {{
+        color: {warn_text} !important;
+    }}
+    div[data-testid="stAlert"] svg {{
+        fill: {warn_text} !important;
+        color: {warn_text} !important;
     }}
 
     .stTextArea textarea {{
