@@ -45,6 +45,8 @@ if st.session_state.light_mode:
     td_color = "#1e293b"
     td_border = "#e2e8f0"
     hr_color = "#e2e8f0"
+    inactive_mode_bg = "#e2e8f0"
+    inactive_mode_txt = "#0f172a"
     warn_bg = "#fef3c7"
     warn_border = "#f59e0b"
     warn_text = "#78350f"
@@ -71,9 +73,17 @@ else:
     td_color = "#cbd5e1"
     td_border = "#1e293b"
     hr_color = "#1f2937"
+    inactive_mode_bg = "#1e293b"
+    inactive_mode_txt = "#cbd5e1"
     warn_bg = "#2d2208"
     warn_border = "#d97706"
     warn_text = "#fde68a"
+
+is_print = st.session_state.active_mode == "Print"
+prog_bg = inactive_mode_bg if is_print else "#2563eb"
+prog_txt = inactive_mode_txt if is_print else "#ffffff"
+print_bg = "#2563eb" if is_print else inactive_mode_bg
+print_txt = "#ffffff" if is_print else inactive_mode_txt
 
 st.markdown(f"""
     <style>
@@ -162,93 +172,38 @@ st.markdown(f"""
         box-shadow: none !important;
     }}
 
-    /* ===== Sliding Prog / Print toggle (centered under the logo) ===== */
-    .st-key-mode_toggle {{
+    /* Keep Prog & Print side-by-side and close on both PC and phone */
+    [data-testid="stHorizontalBlock"]:has(.st-key-mode_prog_btn) {{
         display: flex !important;
-        flex-direction: column !important;
-        align-items: center !important;
+        flex-direction: row !important;
+        flex-wrap: nowrap !important;
         justify-content: center !important;
+        align-items: center !important;
+        gap: 10px !important;
         width: 100% !important;
     }}
-    .st-key-mode_toggle [data-testid="stRadio"],
-    .st-key-mode_toggle [data-testid="stElementContainer"] {{
+    [data-testid="stHorizontalBlock"]:has(.st-key-mode_prog_btn) > [data-testid="stColumn"] {{
+        flex: 0 0 auto !important;
         width: auto !important;
-        display: flex !important;
-        justify-content: center !important;
+        min-width: 0 !important;
     }}
-    .st-key-mode_toggle div[role="radiogroup"] {{
-        position: relative !important;
-        display: grid !important;
-        grid-template-columns: 1fr 1fr !important;
-        gap: 0 !important;
-        width: 260px !important;
-        padding: 5px !important;
-        background: #2563eb !important;
-        border-radius: 999px !important;
-        margin: 0 auto !important;
-    }}
-    /* the sliding white pill */
-    .st-key-mode_toggle div[role="radiogroup"]::before {{
-        content: "";
-        position: absolute;
-        top: 5px;
-        left: 5px;
-        width: calc(50% - 5px);
-        height: calc(100% - 10px);
-        background: #ffffff;
-        border-radius: 999px;
-        box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25);
-        transition: transform 0.3s ease;
-        z-index: 0;
-    }}
-    /* Print selected -> pill slides to the right */
-    .st-key-mode_toggle div[role="radiogroup"]:has(label:last-of-type :is(input:checked, input[aria-checked="true"]))::before {{
-        transform: translateX(100%);
-    }}
-    .st-key-mode_toggle label {{
-        position: relative !important;
-        z-index: 1 !important;
-        display: flex !important;
-        justify-content: center !important;
-        align-items: center !important;
-        margin: 0 !important;
-        padding: 8px 0 !important;
-        cursor: pointer !important;
-        background: transparent !important;
-        border-radius: 999px !important;
-        min-height: 20px !important;
-    }}
-    .st-key-mode_toggle label:focus-within {{
-        outline: none !important;
+    .st-key-mode_prog_btn button,
+    .st-key-mode_print_btn button {{
+        width: 106px !important;
+        min-width: 106px !important;
+        padding: 8px 14px !important;
+        border-radius: 10px !important;
+        font-size: 14px !important;
+        font-weight: 800 !important;
         box-shadow: none !important;
     }}
-    /* hide ALL native content of the label (circle, input, text) - works in dark & light */
-    .st-key-mode_toggle label > * {{
-        position: absolute !important;
-        opacity: 0 !important;
-        width: 0 !important;
-        height: 0 !important;
-        overflow: hidden !important;
-        pointer-events: none !important;
+    .st-key-mode_prog_btn button {{
+        background-color: {prog_bg} !important;
+        color: {prog_txt} !important;
     }}
-    /* draw our own text so it never depends on Streamlit's inner HTML */
-    .st-key-mode_toggle label::after {{
-        font-family: inherit;
-        font-weight: 800;
-        font-size: 15px;
-        line-height: 20px;
-        color: #ffffff;
-        transition: color 0.3s ease;
-    }}
-    .st-key-mode_toggle label:nth-of-type(1)::after {{
-        content: "Prog";
-    }}
-    .st-key-mode_toggle label:nth-of-type(2)::after {{
-        content: "Print";
-    }}
-    /* selected label text = blue (sits on the white pill) */
-    .st-key-mode_toggle label:has(:is(input:checked, input[aria-checked="true"]))::after {{
-        color: #2563eb;
+    .st-key-mode_print_btn button {{
+        background-color: {print_bg} !important;
+        color: {print_txt} !important;
     }}
 
     .brand-logo-container {{
@@ -863,15 +818,18 @@ st.markdown(
     unsafe_allow_html=True,
 )
 
-# Sliding Prog / Print toggle under the logo (container key gives the CSS hook .st-key-mode_toggle)
-with st.container(key="mode_toggle"):
-    st.radio(
-        "Mode",
-        options=["Prog", "Print"],
-        horizontal=True,
-        label_visibility="collapsed",
-        key="active_mode",
-    )
+# Prog and Print buttons side-by-side under the logo on both PC and mobile
+m_col1, m_col2 = st.columns([1, 1], gap="small")
+with m_col1:
+    if st.button("Prog", key="mode_prog_btn"):
+        if st.session_state.active_mode != "Prog":
+            st.session_state.active_mode = "Prog"
+            st.rerun()
+with m_col2:
+    if st.button("Print", key="mode_print_btn"):
+        if st.session_state.active_mode != "Print":
+            st.session_state.active_mode = "Print"
+            st.rerun()
 
 st.markdown("---")
 
