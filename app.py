@@ -6,7 +6,16 @@ import openpyxl
 from openpyxl.styles import Font, PatternFill, Alignment, Border, Side
 import streamlit as st
 
-st.set_page_config(page_title="P1310 PDB DG.TR11", page_icon="🇱", layout="centered")
+
+# =========================================================
+# PAGE CONFIGURATION
+# =========================================================
+
+st.set_page_config(
+    page_title="P1310 PDB DG.TR11",
+    page_icon="🇱",
+    layout="centered"
+)
 
 if "light_mode" not in st.session_state:
     st.session_state.light_mode = False
@@ -14,7 +23,11 @@ if "light_mode" not in st.session_state:
 if "active_mode" not in st.session_state:
     st.session_state.active_mode = "Prog"
 
-# Top bar for Dark / Light mode toggle
+
+# =========================================================
+# DARK / LIGHT MODE
+# =========================================================
+
 _, top_btn_col = st.columns([6, 1.4])
 
 with top_btn_col:
@@ -25,301 +38,316 @@ with top_btn_col:
         st.rerun()
 
 
-# =========================
-# THEME COLORS
-# =========================
-
 if st.session_state.light_mode:
+
     bg_color = "#ffffff"
     text_color = "#0f172a"
     heading_color = "#0f172a"
+
     textarea_bg = "#f8fafc"
     textarea_text = "#0f172a"
     textarea_border = "#cbd5e1"
     placeholder_color = "#64748b"
+
     select_bg = "#f8fafc"
     select_text = "#0f172a"
     select_border = "#cbd5e1"
+
     toggle_bg = "#f1f5f9"
     toggle_text = "#0f172a"
     toggle_border = "#cbd5e1"
+
     logo_color = "#13294b"
     sub_color = "#475569"
+
     th_bg = "#e2e8f0"
     th_color = "#13294b"
     th_border = "#cbd5e1"
+
     td_bg = "#ffffff"
     td_color = "#1e293b"
     td_border = "#e2e8f0"
+
     hr_color = "#e2e8f0"
-    inactive_mode_bg = "#e2e8f0"
-    inactive_mode_txt = "#0f172a"
+
     warn_bg = "#fef3c7"
     warn_border = "#f59e0b"
     warn_text = "#78350f"
 
 else:
+
     bg_color = "#0b0f19"
     text_color = "#e2e8f0"
     heading_color = "#e2e8f0"
+
     textarea_bg = "#111827"
     textarea_text = "#f3f4f6"
     textarea_border = "#1f2937"
     placeholder_color = "#94a3b8"
+
     select_bg = "#111827"
     select_text = "#f3f4f6"
     select_border = "#1f2937"
+
     toggle_bg = "#111827"
     toggle_text = "#f3f4f6"
     toggle_border = "#1f2937"
+
     logo_color = "#ffffff"
     sub_color = "#94a3b8"
+
     th_bg = "#1e293b"
     th_color = "#38bdf8"
     th_border = "#334155"
+
     td_bg = "#0f172a"
     td_color = "#cbd5e1"
     td_border = "#1e293b"
+
     hr_color = "#1f2937"
-    inactive_mode_bg = "#1e293b"
-    inactive_mode_txt = "#cbd5e1"
+
     warn_bg = "#2d2208"
     warn_border = "#d97706"
     warn_text = "#fde68a"
 
 
-# =========================
-# PURPLE SEGMENTED TOGGLE
-# =========================
-
-is_print = st.session_state.active_mode == "Print"
-
-prog_bg = "#ffffff" if not is_print else "#9333ea"
-prog_txt = "#9333ea" if not is_print else "#ffffff"
-
-print_bg = "#ffffff" if is_print else "#9333ea"
-print_txt = "#9333ea" if is_print else "#ffffff"
-
-
-# =========================
+# =========================================================
 # CUSTOM CSS
-# =========================
+# =========================================================
 
 st.markdown(f"""
-    <style>
+<style>
 
-    .stApp, .main, [data-testid="stAppViewContainer"] {{
-        background-color: {bg_color} !important;
-        color: {text_color} !important;
-    }}
+.stApp, .main, [data-testid="stAppViewContainer"] {{
+    background-color: {bg_color} !important;
+    color: {text_color} !important;
+}}
 
-    h1, h2, h3, h4, h5, h6, p, label, .stMarkdown {{
-        color: {heading_color} !important;
-    }}
+h1, h2, h3, h4, h5, h6, p, label, .stMarkdown {{
+    color: {heading_color} !important;
+}}
 
-    hr {{
-        border-color: {hr_color} !important;
-    }}
-
-    /* Warning Box */
-
-    div[data-testid="stAlert"] {{
-        background-color: {warn_bg} !important;
-        border: 1px solid {warn_border} !important;
-        border-radius: 10px !important;
-        color: {warn_text} !important;
-    }}
-
-    div[data-testid="stAlert"] p,
-    div[data-testid="stAlert"] span,
-    div[data-testid="stAlert"] div {{
-        color: {warn_text} !important;
-    }}
-
-    div[data-testid="stAlert"] svg {{
-        fill: {warn_text} !important;
-        color: {warn_text} !important;
-    }}
+hr {{
+    border-color: {hr_color} !important;
+}}
 
 
-    /* Text Area */
+/* WARNING BOX */
 
-    .stTextArea textarea {{
-        background-color: {textarea_bg} !important;
-        color: {textarea_text} !important;
-        border: 1px solid {textarea_border} !important;
-        font-family: 'Consolas', monospace !important;
-        font-size: 15px !important;
-    }}
+div[data-testid="stAlert"] {{
+    background-color: {warn_bg} !important;
+    border: 1px solid {warn_border} !important;
+    border-radius: 10px !important;
+    color: {warn_text} !important;
+}}
 
-    .stTextArea textarea::placeholder {{
-        color: {placeholder_color} !important;
-        opacity: 1 !important;
-    }}
+div[data-testid="stAlert"] p,
+div[data-testid="stAlert"] span,
+div[data-testid="stAlert"] div {{
+    color: {warn_text} !important;
+}}
 
-    .stTextArea textarea:focus {{
-        border-color: #3b82f6 !important;
-        box-shadow: 0 0 8px rgba(59, 130, 246, 0.4) !important;
-    }}
-
-
-    /* Select Boxes */
-
-    div[data-baseweb="select"] > div {{
-        background-color: {select_bg} !important;
-        color: {select_text} !important;
-        border: 1px solid {select_border} !important;
-        border-radius: 8px !important;
-    }}
+div[data-testid="stAlert"] svg {{
+    fill: {warn_text} !important;
+    color: {warn_text} !important;
+}}
 
 
-    /* Action Buttons & Download Buttons */
+/* TEXT AREA */
 
-    div.stButton > button,
-    div[data-testid="stDownloadButton"] > button {{
-        background-color: #2563eb !important;
-        color: #ffffff !important;
-        font-weight: bold !important;
-        width: 100%;
-        border: none !important;
-        padding: 12px !important;
-        border-radius: 8px !important;
-        transition: background-color 0.2s ease, box-shadow 0.2s ease !important;
-    }}
+.stTextArea textarea {{
+    background-color: {textarea_bg} !important;
+    color: {textarea_text} !important;
+    border: 1px solid {textarea_border} !important;
+    font-family: 'Consolas', monospace !important;
+    font-size: 15px !important;
+}}
 
-    div.stButton > button:hover,
-    div[data-testid="stDownloadButton"] > button:hover {{
-        background-color: #1d4ed8 !important;
-        box-shadow: 0 0 12px rgba(37, 99, 235, 0.5) !important;
-    }}
+.stTextArea textarea::placeholder {{
+    color: {placeholder_color} !important;
+    opacity: 1 !important;
+}}
 
-
-    /* Theme Toggle */
-
-    .st-key-theme_toggle_btn button {{
-        background-color: {toggle_bg} !important;
-        color: {toggle_text} !important;
-        border: 1px solid {toggle_border} !important;
-        padding: 6px 10px !important;
-        font-size: 13px !important;
-        border-radius: 999px !important;
-    }}
-
-    .st-key-theme_toggle_btn button:hover {{
-        border-color: #3b82f6 !important;
-        box-shadow: none !important;
-    }}
+.stTextArea textarea:focus {{
+    border-color: #3b82f6 !important;
+    box-shadow: 0 0 8px rgba(59, 130, 246, 0.4) !important;
+}}
 
 
-    /* ==================================
-       PROG / PRINT SEGMENTED TOGGLE
-       ================================== */
+/* SELECT BOX */
 
-    [data-testid="stHorizontalBlock"]:has(.st-key-mode_prog_btn) {{
-        display: flex !important;
-        flex-direction: row !important;
-        flex-wrap: nowrap !important;
-        justify-content: center !important;
-        align-items: center !important;
-        gap: 0 !important;
-        width: 100% !important;
-        max-width: 440px !important;
-        margin: 12px auto 20px auto !important;
-        padding: 8px !important;
-        background-color: #9333ea !important;
-        border-radius: 999px !important;
-    }}
-
-    [data-testid="stHorizontalBlock"]:has(.st-key-mode_prog_btn)
-    > [data-testid="stColumn"] {{
-        flex: 1 1 50% !important;
-        width: 50% !important;
-        min-width: 0 !important;
-        padding: 0 !important;
-    }}
-
-    .st-key-mode_prog_btn button,
-    .st-key-mode_print_btn button {{
-        width: 100% !important;
-        min-width: 0 !important;
-        height: 82px !important;
-        padding: 10px !important;
-        border: none !important;
-        border-radius: 999px !important;
-        font-size: 20px !important;
-        font-weight: 700 !important;
-        box-shadow: none !important;
-        transition: all 0.25s ease-in-out !important;
-    }}
-
-    .st-key-mode_prog_btn button {{
-        background-color: {prog_bg} !important;
-        color: {prog_txt} !important;
-    }}
-
-    .st-key-mode_print_btn button {{
-        background-color: {print_bg} !important;
-        color: {print_txt} !important;
-    }}
-
-    .st-key-mode_prog_btn button:hover,
-    .st-key-mode_print_btn button:hover {{
-        filter: brightness(0.96);
-        box-shadow: none !important;
-    }}
+div[data-baseweb="select"] > div {{
+    background-color: {select_bg} !important;
+    color: {select_text} !important;
+    border: 1px solid {select_border} !important;
+    border-radius: 8px !important;
+}}
 
 
-    /* Brand Logo */
+/* MAIN BUTTONS AND DOWNLOAD BUTTONS */
 
-    .brand-logo-container {{
-        text-align: center;
-        margin-bottom: 8px;
-    }}
+div.stButton > button,
+div[data-testid="stDownloadButton"] > button {{
+    background-color: #2563eb !important;
+    color: #ffffff !important;
+    font-weight: bold !important;
+    width: 100%;
+    border: none !important;
+    padding: 12px !important;
+    border-radius: 8px !important;
+    transition: background-color 0.2s ease, box-shadow 0.2s ease !important;
+}}
 
-    .brand-logo {{
-        font-family: 'Arial Black', sans-serif;
-        font-size: 54px;
-        font-weight: 900;
-        color: {logo_color} !important;
-        letter-spacing: 4px;
-        margin-bottom: -5px;
-        transition: color 0.25s ease;
-    }}
-
-    .brand-sub {{
-        color: {sub_color} !important;
-        font-family: 'Consolas', monospace;
-        font-size: 13px;
-        font-weight: bold;
-        letter-spacing: 1.5px;
-    }}
+div.stButton > button:hover,
+div[data-testid="stDownloadButton"] > button:hover {{
+    background-color: #1d4ed8 !important;
+    box-shadow: 0 0 12px rgba(37, 99, 235, 0.5) !important;
+}}
 
 
-    /* Tables */
+/* THEME TOGGLE */
 
-    th {{
-        background-color: {th_bg} !important;
-        color: {th_color} !important;
-        text-align: center !important;
-        border-bottom: 2px solid {th_border} !important;
-    }}
+.st-key-theme_toggle_btn button {{
+    background-color: {toggle_bg} !important;
+    color: {toggle_text} !important;
+    border: 1px solid {toggle_border} !important;
+    padding: 6px 10px !important;
+    font-size: 13px !important;
+    border-radius: 999px !important;
+}}
 
-    td {{
-        background-color: {td_bg} !important;
-        color: {td_color} !important;
-        text-align: center !important;
-        border-bottom: 1px solid {td_border} !important;
-    }}
+.st-key-theme_toggle_btn button:hover {{
+    border-color: #3b82f6 !important;
+    box-shadow: none !important;
+}}
 
-    </style>
+
+/* =====================================================
+   PROG / PRINT SLIDING TOGGLE
+   ===================================================== */
+
+.st-key-mode_selector {{
+    width: 100% !important;
+    margin: 0 auto !important;
+}}
+
+.st-key-mode_selector [data-testid="stRadio"] {{
+    width: 100% !important;
+}}
+
+.st-key-mode_selector [role="radiogroup"] {{
+    display: flex !important;
+    flex-direction: row !important;
+    flex-wrap: nowrap !important;
+    justify-content: space-between !important;
+    align-items: center !important;
+
+    background: #9333ff !important;
+
+    padding: 7px !important;
+    border-radius: 100px !important;
+
+    gap: 0 !important;
+    width: 100% !important;
+    box-sizing: border-box !important;
+}}
+
+.st-key-mode_selector [role="radiogroup"] label {{
+    flex: 1 1 50% !important;
+    width: 50% !important;
+    min-width: 0 !important;
+
+    display: flex !important;
+    justify-content: center !important;
+    align-items: center !important;
+
+    padding: 15px 10px !important;
+    margin: 0 !important;
+
+    border-radius: 100px !important;
+    cursor: pointer !important;
+
+    transition: background-color 0.3s ease !important;
+}}
+
+.st-key-mode_selector [role="radiogroup"] label > div:first-child {{
+    display: none !important;
+}}
+
+.st-key-mode_selector [role="radiogroup"] label p {{
+    color: #ffffff !important;
+    font-size: 17px !important;
+    font-weight: 800 !important;
+    margin: 0 !important;
+    transition: color 0.3s ease !important;
+}}
+
+.st-key-mode_selector [role="radiogroup"] label:has(input:checked) {{
+    background: #ffffff !important;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.15) !important;
+}}
+
+.st-key-mode_selector [role="radiogroup"] label:has(input:checked) p {{
+    color: #9333ff !important;
+}}
+
+.st-key-mode_selector [role="radiogroup"] label:hover {{
+    opacity: 0.9 !important;
+}}
+
+
+/* LOGO */
+
+.brand-logo-container {{
+    text-align: center;
+    margin-bottom: 8px;
+}}
+
+.brand-logo {{
+    font-family: 'Arial Black', sans-serif;
+    font-size: 54px;
+    font-weight: 900;
+    color: {logo_color} !important;
+    letter-spacing: 4px;
+    margin-bottom: -5px;
+    transition: color 0.25s ease;
+}}
+
+.brand-sub {{
+    color: {sub_color} !important;
+    font-family: 'Consolas', monospace;
+    font-size: 13px;
+    font-weight: bold;
+    letter-spacing: 1.5px;
+}}
+
+
+/* TABLES */
+
+th {{
+    background-color: {th_bg} !important;
+    color: {th_color} !important;
+    text-align: center !important;
+    border-bottom: 2px solid {th_border} !important;
+}}
+
+td {{
+    background-color: {td_bg} !important;
+    color: {td_color} !important;
+    text-align: center !important;
+    border-bottom: 1px solid {td_border} !important;
+}}
+
+</style>
 """, unsafe_allow_html=True)
 
 
-# =========================
+# =========================================================
 # CONFIGURATION
-# =========================
+# =========================================================
 
 EXCEL_FILE = "DG.TR11.  Splices_X1310_HARN DASHBOARD DG(1).xlsx"
+
 SHEET_NAME = "Synthese"
 
 CAROUSEL_OPTIONS = [
@@ -332,16 +360,18 @@ CAROUSEL_OPTIONS = [
 SHIFT_OPTIONS = ["Matin", "AM"]
 
 
-# =========================
+# =========================================================
 # HELPER FUNCTIONS
-# =========================
+# =========================================================
 
 def sanitize_filename_part(text):
+
     cleaned = re.sub(
         r"[^A-Za-z0-9_-]+",
         "_",
         str(text or "").strip()
     )
+
     return cleaned.strip("_")
 
 
@@ -351,6 +381,7 @@ def build_print_xlsx_filename(
     matched_refs_text,
     dt_obj
 ):
+
     parts = ["P1310_PDB_DG"]
 
     c_part = sanitize_filename_part(carousel_val)
@@ -363,6 +394,7 @@ def build_print_xlsx_filename(
         parts.append(s_part)
 
     if matched_refs_text and matched_refs_text != "-":
+
         ref_tokens = [
             sanitize_filename_part(r)
             for r in matched_refs_text.splitlines()
@@ -370,6 +402,7 @@ def build_print_xlsx_filename(
         ]
 
         if ref_tokens:
+
             refs_joined = "-".join(ref_tokens[:3])
 
             if len(ref_tokens) > 3:
@@ -383,6 +416,7 @@ def build_print_xlsx_filename(
 
 
 def clean_digits(val):
+
     if val is None:
         return ""
 
@@ -395,6 +429,7 @@ def clean_digits(val):
 
 
 def format_num_val(val):
+
     if val is None or str(val).strip() == "":
         return "-"
 
@@ -405,6 +440,7 @@ def format_num_val(val):
 
 
 def extract_ref_and_qty(line_text):
+
     tokens = re.findall(r"\d+[a-zA-Z0-9_-]*", line_text)
 
     if not tokens:
@@ -414,6 +450,7 @@ def extract_ref_and_qty(line_text):
     ref_token = ""
 
     for tok in tokens:
+
         digits = "".join(c for c in tok if c.isdigit())
 
         if len(digits) >= 4:
@@ -423,14 +460,17 @@ def extract_ref_and_qty(line_text):
             qty_sum += int(digits)
 
     if not ref_token:
+
         ref_token = tokens[-1]
 
         digits_last = "".join(
             c for c in ref_token if c.isdigit()
         )
 
-        if digits_last.isdigit() and len(digits_last) < 4 and qty_sum >= int(digits_last):
-            qty_sum -= int(digits_last)
+        if digits_last.isdigit() and len(digits_last) < 4:
+
+            if qty_sum >= int(digits_last):
+                qty_sum -= int(digits_last)
 
     if qty_sum == 0:
         qty_sum = 1
@@ -438,9 +478,9 @@ def extract_ref_and_qty(line_text):
     return qty_sum, ref_token
 
 
-# =========================
-# EXCEL BUILDER
-# =========================
+# =========================================================
+# EXCEL GENERATION
+# =========================================================
 
 def build_single_table_xlsx(
     sheet_title,
@@ -448,6 +488,7 @@ def build_single_table_xlsx(
     top_banner_lines=None,
     title_banner=None
 ):
+
     wb = openpyxl.Workbook()
     ws = wb.active
     ws.title = sheet_title
@@ -543,6 +584,7 @@ def build_single_table_xlsx(
     current_row = 1
 
     if title_banner:
+
         ws.merge_cells(
             start_row=current_row,
             start_column=1,
@@ -568,6 +610,7 @@ def build_single_table_xlsx(
             ws.cell(current_row, c_i).border = cell_border
 
         ws.row_dimensions[current_row].height = 28
+
         current_row += 1
 
     if top_banner_lines:
@@ -592,8 +635,10 @@ def build_single_table_xlsx(
                     1
                 )
 
-                if line_count > max_lines_in_row:
-                    max_lines_in_row = line_count
+                max_lines_in_row = max(
+                    max_lines_in_row,
+                    line_count
+                )
 
                 c_lbl = ws.cell(
                     current_row,
@@ -642,10 +687,13 @@ def build_single_table_xlsx(
         current_row += 1
 
     if not rows_data:
+
         ws.cell(current_row, 1, "No Data")
 
     else:
+
         headers = list(rows_data[0].keys())
+
         header_row_idx = current_row
 
         for col_idx, h_name in enumerate(headers, start=1):
@@ -668,6 +716,7 @@ def build_single_table_xlsx(
             cell.border = cell_border
 
         ws.row_dimensions[header_row_idx].height = 24
+
         current_row += 1
 
         for row_dict in rows_data:
@@ -682,7 +731,7 @@ def build_single_table_xlsx(
             )
 
             max_lines = max(
-                (str(v or "").count("\n") + 1)
+                str(v or "").count("\n") + 1
                 for v in vals
             )
 
@@ -728,8 +777,10 @@ def build_single_table_xlsx(
 
                 for part in str(cell.value or "").splitlines():
 
-                    if len(part) > longest_line:
-                        longest_line = len(part)
+                    longest_line = max(
+                        longest_line,
+                        len(part)
+                    )
 
             ws.column_dimensions[col_letter].width = max(
                 longest_line + 6,
@@ -739,14 +790,15 @@ def build_single_table_xlsx(
     buf = io.BytesIO()
 
     wb.save(buf)
+
     buf.seek(0)
 
     return buf.getvalue()
 
 
-# =========================
-# LOAD EXCEL DATABASE
-# =========================
+# =========================================================
+# LOAD SYNTHese DATA
+# =========================================================
 
 @st.cache_data
 def load_synthese_data(excel_path):
@@ -771,12 +823,15 @@ def load_synthese_data(excel_path):
         header_val = ws.cell(2, c).value
 
         if header_val is not None:
+
             col_map[str(header_val).strip()] = c
 
     cond_col = col_map.get("Cond", 3)
     version_col = col_map.get("Version", 4)
+
     wires_left_col = col_map.get("Wires Left", 10)
     wires_right_col = col_map.get("Wires Right", 11)
+
     n_ref_col = col_map.get("N ref(s)", 18)
 
     ref_columns = []
@@ -795,16 +850,21 @@ def load_synthese_data(excel_path):
             )
 
             ref_columns.append({
+
                 "col": c,
+
                 "full_ref": full_str,
+
                 "short_ref": (
                     str(short_ref).strip()
                     if short_ref is not None
                     else ""
                 ),
+
                 "digits": clean_digits(
                     full_str if full_ref is not None else short_ref
-                ),
+                )
+
             })
 
     rows = []
@@ -819,6 +879,7 @@ def load_synthese_data(excel_path):
             continue
 
         cond_str = str(cond_val).strip()
+
         cond_options.add(cond_str)
 
         ver_str = format_num_val(
@@ -848,25 +909,35 @@ def load_synthese_data(excel_path):
                 and str(cell_val).strip() != ""
                 and str(cell_val).strip() != "0"
             ):
+
                 active_refs.append(rc)
 
         rows.append({
+
             "cond": cond_str,
+
             "version": ver_str,
-            "active_refs": active_refs,
+
+            "active_refs": active_refs
+
         })
 
     return {
+
         "ref_columns": ref_columns,
+
         "rows": rows,
+
         "wires_map": wires_map,
-        "cond_options": sorted(cond_options),
+
+        "cond_options": sorted(cond_options)
+
     }
 
 
-# =========================
-# MATCHING REFERENCES
-# =========================
+# =========================================================
+# MATCH REFERENCES
+# =========================================================
 
 def compute_matches(
     lines,
@@ -877,6 +948,7 @@ def compute_matches(
 
     matches_table = []
     cond_ver_qty = {}
+
     total_qty = 0
 
     selected_set = set(selected_conds or [])
@@ -889,17 +961,21 @@ def compute_matches(
     for line in lines:
 
         qty, raw_ref = extract_ref_and_qty(line)
+
         search_d = clean_digits(raw_ref)
 
         if not search_d:
             continue
 
         matched_cols = [
+
             rc for rc in data["ref_columns"]
+
             if (
                 rc["digits"].endswith(search_d)
                 or search_d.endswith(rc["digits"])
             )
+
         ]
 
         if not matched_cols:
@@ -928,6 +1004,7 @@ def compute_matches(
                     found_any_row = True
 
                     ver_name = row["version"]
+
                     key = (cond_name, ver_name)
 
                     cond_ver_qty[key] = (
@@ -937,29 +1014,41 @@ def compute_matches(
                     total_qty += qty
 
                     matches_table.append({
+
                         "Input": search_d,
+
                         "Reference": active["full_ref"],
+
                         "EP": cond_name,
+
                         "Version": ver_name,
-                        "Qty": qty,
+
+                        "Qty": qty
+
                     })
 
         if not found_any_row and not has_ep_filter:
 
             matches_table.append({
+
                 "Input": search_d,
+
                 "Reference": matched_cols[0]["full_ref"],
+
                 "EP": "Not in any EP",
+
                 "Version": "-",
-                "Qty": qty,
+
+                "Qty": qty
+
             })
 
     return matches_table, cond_ver_qty, total_qty
 
 
-# =========================
-# UNMATCHED REFERENCES
-# =========================
+# =========================================================
+# FIND UNMATCHED REFERENCES
+# =========================================================
 
 def find_unmatched_refs(lines, data):
 
@@ -968,29 +1057,35 @@ def find_unmatched_refs(lines, data):
     for line in lines:
 
         _, raw_ref = extract_ref_and_qty(line)
+
         search_d = clean_digits(raw_ref)
 
         if not search_d:
             continue
 
         matched = [
+
             rc["full_ref"]
+
             for rc in data["ref_columns"]
+
             if (
                 rc["digits"].endswith(search_d)
                 or search_d.endswith(rc["digits"])
             )
+
         ]
 
         if not matched and search_d not in not_found:
+
             not_found.append(search_d)
 
     return not_found
 
 
-# =========================
+# =========================================================
 # EXTRACT ENTERED REFERENCES
-# =========================
+# =========================================================
 
 def extract_entered_refs_stacked(lines, data):
 
@@ -999,18 +1094,23 @@ def extract_entered_refs_stacked(lines, data):
     for line in lines:
 
         _, raw_ref = extract_ref_and_qty(line)
+
         search_d = clean_digits(raw_ref)
 
         if not search_d:
             continue
 
         matched = [
+
             rc["full_ref"]
+
             for rc in data["ref_columns"]
+
             if (
                 rc["digits"].endswith(search_d)
                 or search_d.endswith(rc["digits"])
             )
+
         ]
 
         if matched:
@@ -1023,9 +1123,9 @@ def extract_entered_refs_stacked(lines, data):
     return "\n".join(refs_out) if refs_out else "-"
 
 
-# =========================
+# =========================================================
 # MAIN WINDOW
-# =========================
+# =========================================================
 
 def render_main_window(mode_name, data, cond_choices):
 
@@ -1034,17 +1134,27 @@ def render_main_window(mode_name, data, cond_choices):
     )
 
     input_text = st.text_area(
+
         "",
+
         height=160,
+
         placeholder="Example :\n0122 126\n0510 21",
-        key=f"input_text_{mode_name}",
+
+        key=f"input_text_{mode_name}"
+
     )
 
     selected_carousel = None
     selected_shift = None
 
     ep_key = f"filter_ep_{mode_name}"
+
     deselect_ep_key = f"deselect_ep_{mode_name}"
+
+    # =====================================================
+    # PROG MODE
+    # =====================================================
 
     if mode_name == "Prog":
 
@@ -1062,22 +1172,38 @@ def render_main_window(mode_name, data, cond_choices):
         with col_filter:
 
             selected_conds = st.multiselect(
+
                 "Filter EP",
+
                 options=cond_choices,
+
                 placeholder="Select The EPS",
+
                 label_visibility="collapsed",
-                key=ep_key,
+
+                key=ep_key
+
             )
 
         with col_deselect:
 
             deselected_conds = st.multiselect(
+
                 "Deselect EP",
+
                 options=cond_choices,
+
                 placeholder="Deselect The EPS",
+
                 label_visibility="collapsed",
-                key=deselect_ep_key,
+
+                key=deselect_ep_key
+
             )
+
+    # =====================================================
+    # PRINT MODE
+    # =====================================================
 
     else:
 
@@ -1095,21 +1221,33 @@ def render_main_window(mode_name, data, cond_choices):
         with row1_ep:
 
             selected_conds = st.multiselect(
+
                 "Filter EP",
+
                 options=cond_choices,
+
                 placeholder="Select The EPS",
+
                 label_visibility="collapsed",
-                key=ep_key,
+
+                key=ep_key
+
             )
 
         with row1_deselect:
 
             deselected_conds = st.multiselect(
+
                 "Deselect EP",
+
                 options=cond_choices,
+
                 placeholder="Deselect The EPS",
+
                 label_visibility="collapsed",
-                key=deselect_ep_key,
+
+                key=deselect_ep_key
+
             )
 
         row2_carousel, row2_shift = st.columns([1, 1])
@@ -1117,21 +1255,33 @@ def render_main_window(mode_name, data, cond_choices):
         with row2_carousel:
 
             selected_carousel = st.selectbox(
+
                 "Select Carousel",
+
                 options=["All Carousels"] + CAROUSEL_OPTIONS,
+
                 index=0,
+
                 label_visibility="collapsed",
-                key=f"select_carousel_{mode_name}",
+
+                key=f"select_carousel_{mode_name}"
+
             )
 
         with row2_shift:
 
             selected_shift = st.selectbox(
+
                 "Select Shift",
+
                 options=["All Shifts"] + SHIFT_OPTIONS,
+
                 index=0,
+
                 label_visibility="collapsed",
-                key=f"select_shift_{mode_name}",
+
+                key=f"select_shift_{mode_name}"
+
             )
 
     if not run_clicked or data is None:
@@ -1167,18 +1317,21 @@ def render_main_window(mode_name, data, cond_choices):
         if mode_name == "Print":
 
             st.warning(
-                f"⚠️ Reference(s) not found in database and excluded from Excel: {', '.join(unmatched_refs)}"
+                "⚠️ Reference(s) not found in database "
+                "and excluded from Excel: "
+                + ", ".join(unmatched_refs)
             )
 
         else:
 
             st.warning(
-                f"⚠️ Reference(s) not found in database: {', '.join(unmatched_refs)}"
+                "⚠️ Reference(s) not found in database: "
+                + ", ".join(unmatched_refs)
             )
 
-    # =========================
-    # PROG MODE
-    # =========================
+    # =====================================================
+    # PROG RESULTS
+    # =====================================================
 
     if mode_name == "Prog":
 
@@ -1187,13 +1340,15 @@ def render_main_window(mode_name, data, cond_choices):
         display_details = (
             matches_table
             if matches_table
-            else [{
-                "Input": "-",
-                "Reference": "Null",
-                "EP": "-",
-                "Version": "-",
-                "Qty": 0
-            }]
+            else [
+                {
+                    "Input": "-",
+                    "Reference": "Null",
+                    "EP": "-",
+                    "Version": "-",
+                    "Qty": 0
+                }
+            ]
         )
 
         st.table(display_details)
@@ -1208,11 +1363,17 @@ def render_main_window(mode_name, data, cond_choices):
         with det_btn_col:
 
             st.download_button(
+
                 label="📥 Export Details (.xlsx)",
+
                 data=details_xlsx,
+
                 file_name=f"DG_TR11_{mode_name}_References_Details.xlsx",
+
                 mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-                key=f"export_details_xlsx_{mode_name}",
+
+                key=f"export_details_xlsx_{mode_name}"
+
             )
 
         st.markdown("### 📊Versions And Quantity ")
@@ -1220,13 +1381,19 @@ def render_main_window(mode_name, data, cond_choices):
         summary_rows = []
 
         for (cond_name, ver_name), q_sum in sorted(
+
             cond_ver_qty.items(),
+
             key=lambda item: (
+
                 item[0][0],
+
                 int(item[0][1])
                 if item[0][1].isdigit()
                 else 9999
+
             )
+
         ):
 
             wires_lr = data["wires_map"].get(
@@ -1235,28 +1402,43 @@ def render_main_window(mode_name, data, cond_choices):
             )
 
             summary_rows.append({
+
                 "EP": cond_name,
+
                 "Version": ver_name,
+
                 "Total Qty": q_sum,
-                "Wires (L/R)": wires_lr,
+
+                "Wires (L/R)": wires_lr
+
             })
 
         if summary_rows:
 
             summary_rows.append({
+
                 "EP": "TOTAL",
+
                 "Version": "-",
+
                 "Total Qty": total_qty,
-                "Wires (L/R)": "-",
+
+                "Wires (L/R)": "-"
+
             })
 
         else:
 
             summary_rows.append({
+
                 "EP": "Null",
+
                 "Version": "-",
+
                 "Total Qty": 0,
-                "Wires (L/R)": "-",
+
+                "Wires (L/R)": "-"
+
             })
 
         st.table(summary_rows)
@@ -1271,16 +1453,22 @@ def render_main_window(mode_name, data, cond_choices):
         with sum_btn_col:
 
             st.download_button(
+
                 label="📥 Export Versions & Qty (.xlsx)",
+
                 data=summary_xlsx,
+
                 file_name=f"DG_TR11_{mode_name}_Versions_And_Quantity.xlsx",
+
                 mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-                key=f"export_summary_xlsx_{mode_name}",
+
+                key=f"export_summary_xlsx_{mode_name}"
+
             )
 
-    # =========================
-    # PRINT MODE
-    # =========================
+    # =====================================================
+    # PRINT RESULTS
+    # =====================================================
 
     else:
 
@@ -1289,41 +1477,65 @@ def render_main_window(mode_name, data, cond_choices):
         summary_rows = []
 
         for (cond_name, ver_name), q_sum in sorted(
+
             cond_ver_qty.items(),
+
             key=lambda item: (
+
                 item[0][0],
+
                 int(item[0][1])
                 if item[0][1].isdigit()
                 else 9999
+
             )
+
         ):
 
             summary_rows.append({
+
                 "EP": cond_name,
+
                 "Version": ver_name,
+
                 "Total Qty": q_sum,
+
                 "Status": "",
-                "Delivered": "",
+
+                "Delivered": ""
+
             })
 
         if summary_rows:
 
             summary_rows.append({
+
                 "EP": "TOTAL",
+
                 "Version": "-",
+
                 "Total Qty": total_qty,
+
                 "Status": "",
-                "Delivered": "",
+
+                "Delivered": ""
+
             })
 
         else:
 
             summary_rows.append({
+
                 "EP": "Null",
+
                 "Version": "-",
+
                 "Total Qty": 0,
+
                 "Status": "",
-                "Delivered": "",
+
+                "Delivered": ""
+
             })
 
         st.table(summary_rows)
@@ -1331,6 +1543,7 @@ def render_main_window(mode_name, data, cond_choices):
         now_dt = datetime.now()
 
         export_date_str = now_dt.strftime("%d/%m/%Y")
+
         export_time_hms = now_dt.strftime("%H:%M:%S")
 
         carousel_val = (
@@ -1351,28 +1564,46 @@ def render_main_window(mode_name, data, cond_choices):
         )
 
         top_banner = [
+
             (
                 ("Carousel / Shift", f"{carousel_val} / {shift_val}"),
+
                 ("Ref", ref_val_stacked)
+
             ),
+
             (
+
                 ("Date", export_date_str),
+
                 ("Time", export_time_hms)
-            ),
+
+            )
+
         ]
 
         summary_xlsx = build_single_table_xlsx(
+
             "Versions And Quantity",
+
             summary_rows,
+
             top_banner_lines=top_banner,
-            title_banner="P1310 PDB DG",
+
+            title_banner="P1310 PDB DG"
+
         )
 
         smart_print_filename = build_print_xlsx_filename(
+
             carousel_val,
+
             shift_val,
+
             ref_val_stacked,
+
             now_dt
+
         )
 
         sum_btn_col, _ = st.columns([1.2, 1])
@@ -1380,77 +1611,82 @@ def render_main_window(mode_name, data, cond_choices):
         with sum_btn_col:
 
             st.download_button(
+
                 label="📥 Export Versions & Qty (.xlsx)",
+
                 data=summary_xlsx,
+
                 file_name=smart_print_filename,
+
                 mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-                key=f"export_summary_xlsx_{mode_name}",
+
+                key=f"export_summary_xlsx_{mode_name}"
+
             )
 
 
-# =========================
-# HEADER / BRAND LOGO
-# =========================
+# =========================================================
+# LEONI HEADER
+# =========================================================
 
 st.markdown(
+
     '''
     <div class="brand-logo-container">
+
         <div class="brand-logo">LEONI</div>
-        <div class="brand-sub">P1310 PDB DG.TR11 </div>
+
+        <div class="brand-sub">
+            P1310 PDB DG.TR11
+        </div>
+
     </div>
     ''',
-    unsafe_allow_html=True,
+
+    unsafe_allow_html=True
+
 )
 
 
-# =========================
-# PROG / PRINT BUTTONS
-# =========================
+# =========================================================
+# PROG / PRINT SLIDING SELECTOR
+# =========================================================
 
-m_col1, m_col2 = st.columns(
-    [1, 1],
-    gap=None
+selected_mode = st.radio(
+
+    "Mode",
+
+    ["Prog", "Print"],
+
+    index=(
+        0 if st.session_state.active_mode == "Prog"
+        else 1
+    ),
+
+    horizontal=True,
+
+    label_visibility="collapsed",
+
+    key="mode_selector"
+
 )
 
-with m_col1:
-
-    if st.button(
-        "Prog",
-        key="mode_prog_btn"
-    ):
-
-        if st.session_state.active_mode != "Prog":
-
-            st.session_state.active_mode = "Prog"
-            st.rerun()
+st.session_state.active_mode = selected_mode
 
 
-with m_col2:
-
-    if st.button(
-        "Print",
-        key="mode_print_btn"
-    ):
-
-        if st.session_state.active_mode != "Print":
-
-            st.session_state.active_mode = "Print"
-            st.rerun()
-
+# =========================================================
+# LOAD EXCEL DATABASE
+# =========================================================
 
 st.markdown("---")
-
-
-# =========================
-# LOAD DATABASE & RUN APP
-# =========================
 
 data = load_synthese_data(EXCEL_FILE)
 
 if data is None:
 
     st.error(
-        f"❌ File '{EXCEL_FILE}' was not found in the same folder as `app.py`."
+        f"❌ File '{EXCEL_FILE}' was not found "
+        "in the same folder as `app.py`."
     )
 
 else:
