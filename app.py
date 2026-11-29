@@ -624,8 +624,15 @@ def render_main_window(mode_name, data, cond_choices):
 
     lines = [ln.strip() for ln in input_text.strip().splitlines() if ln.strip()]
     matches_table, cond_ver_qty, total_qty = compute_matches(lines, selected_conds, data)
+    unmatched_refs = find_unmatched_refs(lines, data)
 
     st.markdown("---")
+
+    if unmatched_refs:
+        if mode_name == "Print":
+            st.warning(f"⚠️ Reference(s) not found in database and excluded from Excel: {', '.join(unmatched_refs)}")
+        else:
+            st.warning(f"⚠️ Reference(s) not found in database: {', '.join(unmatched_refs)}")
 
     if mode_name == "Prog":
         st.markdown("### 🎯 References Details:")
@@ -686,10 +693,6 @@ def render_main_window(mode_name, data, cond_choices):
             )
 
     else:
-        unmatched_refs = find_unmatched_refs(lines, data)
-        if unmatched_refs:
-            st.warning(f"⚠️ Reference(s) not found in database and excluded from Excel: {', '.join(unmatched_refs)}")
-
         st.markdown("### 📊Versions And Quantity ")
         summary_rows = []
         for (cond_name, ver_name), q_sum in sorted(
