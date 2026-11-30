@@ -85,7 +85,7 @@ is_print = st.session_state.active_mode == "Print"
 
 # Distinct active colors for Prog vs Print
 if not is_print:
-    prog_bg = "#2563eb"       # Bright Blue when in Prog
+    prog_bg = "#2563eb"
     prog_txt = "#ffffff"
     prog_border = "#60a5fa"
     prog_shadow = "0 0 14px rgba(37, 99, 235, 0.55)"
@@ -102,7 +102,7 @@ else:
     prog_border = inactive_mode_border
     prog_shadow = "none"
 
-    print_bg = "#7c3aed"      # Distinct Violet/Purple when in Print
+    print_bg = "#7c3aed"
     print_txt = "#ffffff"
     print_border = "#a78bfa"
     print_shadow = "0 0 14px rgba(124, 58, 237, 0.55)"
@@ -157,11 +157,16 @@ st.markdown(f"""
         box-shadow: 0 0 8px rgba(59, 130, 246, 0.4) !important;
     }}
 
-    div[data-baseweb="select"] > div {{
+    div[data-baseweb="select"] > div,
+    div[data-baseweb="input"] > div {{
         background-color: {select_bg} !important;
         color: {select_text} !important;
         border: 1px solid {select_border} !important;
         border-radius: 8px !important;
+    }}
+    div[data-baseweb="input"] input {{
+        background-color: {select_bg} !important;
+        color: {select_text} !important;
     }}
 
     /* Action buttons ("Press to Continue") & Download buttons */
@@ -432,7 +437,7 @@ def build_single_table_xlsx(sheet_title, rows_data, top_banner_lines=None, title
 
                 col_cursor += 2
 
-            ws.row_dimensions[current_row].height = max(20, max_lines_in_row * 18 + 4)
+            ws.row_dimensions[current_row].height = max(22, max_lines_in_row * 20 + 6)
             current_row += 1
 
         ws.row_dimensions[current_row].height = 10
@@ -663,6 +668,7 @@ def render_main_window(mode_name, data, cond_choices):
 
     selected_carousel = None
     selected_shift = None
+    selected_date = None
     ep_key = f"filter_ep_{mode_name}"
     deselect_ep_key = f"deselect_ep_{mode_name}"
 
@@ -707,7 +713,7 @@ def render_main_window(mode_name, data, cond_choices):
                 key=deselect_ep_key,
             )
 
-        row2_carousel, row2_shift = st.columns([1, 1])
+        row2_carousel, row2_shift, row2_date = st.columns([1, 1, 1])
         with row2_carousel:
             selected_carousel = st.selectbox(
                 "Select Carousel",
@@ -723,6 +729,14 @@ def render_main_window(mode_name, data, cond_choices):
                 index=0,
                 label_visibility="collapsed",
                 key=f"select_shift_{mode_name}",
+            )
+        with row2_date:
+            selected_date = st.date_input(
+                "Date",
+                value=datetime.now().date(),
+                format="DD/MM/YYYY",
+                label_visibility="collapsed",
+                key=f"select_date_{mode_name}",
             )
 
     if not run_clicked or data is None:
@@ -837,15 +851,18 @@ def render_main_window(mode_name, data, cond_choices):
         st.table(summary_rows)
 
         now_dt = datetime.now()
-        export_date_str = now_dt.strftime("%d/%m/%Y")
-        export_time_hms = now_dt.strftime("%H:%M:%S")
+        chosen_date_obj = selected_date if selected_date else now_dt.date()
+        export_date_str = chosen_date_obj.strftime("%d/%m/%Y")
+        released_date_str = now_dt.strftime("%d/%m/%Y")
+        released_time_hms = now_dt.strftime("%H:%M:%S")
+        released_in_val = f"{released_date_str}\n{released_time_hms}"
         carousel_val = selected_carousel if selected_carousel else "All Carousels"
         shift_val = selected_shift if selected_shift else "All Shifts"
         ref_val_stacked = extract_entered_refs_stacked(lines, data)
 
         top_banner = [
             (("Carousel / Shift", f"{carousel_val} / {shift_val}"), ("Ref", ref_val_stacked)),
-            (("Date", export_date_str), ("Time", export_time_hms)),
+            (("Date", export_date_str), ("Released in", released_in_val)),
         ]
 
         summary_xlsx = build_single_table_xlsx(
