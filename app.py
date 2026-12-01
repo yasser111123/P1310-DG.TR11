@@ -320,11 +320,9 @@ MERGED_EP_PAIRS = [
     ("20", "21"),
 ]
 
-# Merged EP pairs that should also collapse across different versions into a single row (e.g. Version: 2|1, Wires: 3/1 | 2/2)
-CROSS_VERSION_COLLAPSE_PAIRS = {
-    "E02/E04",
-    "E03/E05",
-}
+# Special combined super-pair ONLY for E02/E04 and E03/E05 sharing the same reference
+SUPER_PAIR_MEMBERS = ("E02/E04", "E03/E05")
+SUPER_PAIR_LABEL = "E02/E04|E03/E05"
 
 
 def ep_num_key(ep_str):
@@ -605,6 +603,7 @@ def load_synthese_data(excel_path):
 
 
 def apply_ep_pair_merging(raw_entries, wires_map):
+    # Step 1: Merge standard pairs (E02/E04, E03/E05, etc.) per (ref_key, ver)
     by_ref_ver = {}
     for item in raw_entries:
         group_key = (item["ref_key"], item["ver"])
@@ -666,83 +665,121 @@ def apply_ep_pair_merging(raw_entries, wires_map):
                 "sort_order": it["sort_order"],
             })
 
-    merged_rows.sort(key=lambda r: r["sort_order"])
-    return merged_rows
+    # Step 2: Collapse E02/E04 and E03/E05 into ONE row across the same reference
+    # (even when E02/E04 and E03/E05 appear on different versions, e.g. Version 1 and Version 2)
+    by_ref_only = {}
+    for row in merged_rows:
+        by_ref_only.setdefault(row["ref_key"], []).append(row)
+
+    final_rows = []
+    for ref_key, r_items in by_ref_only.items():
+        first_by_ep = {}
+        for r in r_items:
+            if r["ep"] in SUPER_PAIR_MEMBERS and r["ep"] not in first_by_ep:
+                first_by_ep[r["ep"]] = r
+
+        if SUPER_PAIR_MEMBERS[0] in first_by_ep and SUPER_PAIR_MEMBERS[1] in first_by_ep:
+            p1 = first_by_ep[SUPER_PAIR_MEMBERS[0]]
+            p2 = first_by_ep[SUPER_PAIR_MEMBERS[1]]
+            min_ord = min(p1["sort_order"], p2["sort_order"])
+            combined_ver = f"{p1['version']}|{p2['version']}"
+            combined_wires = f"{p1['wires_lr']} | {p2['wires_lr']}"
+
+            final_rows.append({
+                "line_idx": p1["line_idx"],
+                "ref_key": ref_key,
+                "input": p1["input"],
+                "reference": p1["reference"],
+                "ep": SUPER_PAIR_LABEL,
+                "version": combined_ver,
+                "qty": p1["qty"],
+                "wires_lr": combined_wires,
+                "sort_order": min_ord,
+            })
+
+            for r in r_items:
+                if r["ep"] not in SUPER_PAIR_MEMBERS:
+                    final_rows.append(r)
+        else:
+            final_rows.extend(r_items)
+
+    final_rows.sort(key=lambda r: r["sort_order"])
+    return final_rows
 
 
 def build_summary_entries(merged_items):
-    """
-    Returns list of dicts:
-      {"ep": ..., "version": ..., "total_qty": ..., "wires_lr": ..., "sort_order": ...}
-    For E02/E04 and E03/E05, collapses across different versions into ONE row:
-      Version -> "2|1" (or whatever versions exist)
-      Wires (L/R) -> "3/1 | 2/2"
-      Total Qty -> sums distinct input lines (avoids double-counting same line across versions)
-    All other EPs stay grouped by (ep, version) as usual.
-    """
-    normal_buckets = {}
-    collapsed_buckets = {}
+    # Collapse E02/E04 and E03/E05 across all matched items so they always appear together
+    # as E02/E04|E03/E05 in a single summary row when both are present
+    super_by_pair = {}
+    other_buckets = {}
 
     for m in merged_items:
         ep_name = m["ep"]
         if ep_name == "Not in any EP":
             continue
 
-        if ep_name in CROSS_VERSION_COLLAPSE_PAIRS:
-            if ep_name not in collapsed_buckets:
-                collapsed_buckets[ep_name] = {
-                    "ep": ep_name,
-                    "versions_seen": [],
-                    "wires_seen": [],
-                    "qty_by_line": {},
-                    "sort_order": m["sort_order"],
-                }
-            cb = collapsed_buckets[ep_name]
-            cb["sort_order"] = min(cb["sort_order"], m["sort_order"])
-            ver_str = str(m["version"])
-            if ver_str not in cb["versions_seen"]:
-                cb["versions_seen"].append(ver_str)
-                cb["wires_seen"].append(str(m["wires_lr"]))
-            # Deduplicate same input line's qty across versions for the same EP pair
-            l_idx = m["line_idx"]
-            if l_idx not in cb["qty_by_line"]:
-                cb["qty_by_line"][l_idx] = m["qty"]
+        if ep_name in SUPER_PAIR_MEMBERS:
+            super_by_pair.setdefault(ep_name, []).append(m)
         else:
-            key = (ep_name, m["version"])
-            if key not in normal_buckets:
-                normal_buckets[key] = {
+            key = (ep_name, m["version"], m["wires_lr"])
+            if key not in other_buckets:
+                other_buckets[key] = {
                     "ep": ep_name,
                     "version": m["version"],
                     "total_qty": 0,
                     "wires_lr": m["wires_lr"],
                     "sort_order": m["sort_order"],
                 }
-            normal_buckets[key]["total_qty"] += m["qty"]
-            normal_buckets[key]["sort_order"] = min(normal_buckets[key]["sort_order"], m["sort_order"])
+            other_buckets[key]["total_qty"] += m["qty"]
+            other_buckets[key]["sort_order"] = min(other_buckets[key]["sort_order"], m["sort_order"])
 
     summary_list = []
 
-    for b in normal_buckets.values():
-        summary_list.append({
-            "ep": b["ep"],
-            "version": b["version"],
-            "total_qty": b["total_qty"],
-            "wires_lr": b["wires_lr"],
-            "sort_order": b["sort_order"],
-        })
+    if SUPER_PAIR_MEMBERS[0] in super_by_pair and SUPER_PAIR_MEMBERS[1] in super_by_pair:
+        items_1 = super_by_pair[SUPER_PAIR_MEMBERS[0]]
+        items_2 = super_by_pair[SUPER_PAIR_MEMBERS[1]]
 
-    for cb in collapsed_buckets.values():
-        ver_joined = "|".join(cb["versions_seen"]) if cb["versions_seen"] else "-"
-        wires_joined = " | ".join(cb["wires_seen"]) if cb["wires_seen"] else "-"
-        qty_sum = sum(cb["qty_by_line"].values())
-        summary_list.append({
-            "ep": cb["ep"],
-            "version": ver_joined,
-            "total_qty": qty_sum,
-            "wires_lr": wires_joined,
-            "sort_order": cb["sort_order"],
-        })
+        ver_1 = "|".join(dict.fromkeys(str(x["version"]) for x in items_1))
+        ver_2 = "|".join(dict.fromkeys(str(x["version"]) for x in items_2))
+        wires_1 = " | ".join(dict.fromkeys(str(x["wires_lr"]) for x in items_1))
+        wires_2 = " | ".join(dict.fromkeys(str(x["wires_lr"]) for x in items_2))
 
+        qty_by_line = {}
+        for x in items_1 + items_2:
+            l_idx = x["line_idx"]
+            if l_idx not in qty_by_line:
+                qty_by_line[l_idx] = x["qty"]
+
+        min_ord = min(
+            min(x["sort_order"] for x in items_1),
+            min(x["sort_order"] for x in items_2),
+        )
+
+        summary_list.append({
+            "ep": SUPER_PAIR_LABEL,
+            "version": f"{ver_1}|{ver_2}",
+            "total_qty": sum(qty_by_line.values()),
+            "wires_lr": f"{wires_1} | {wires_2}",
+            "sort_order": min_ord,
+        })
+    else:
+        for ep_member, m_list in super_by_pair.items():
+            sub_buckets = {}
+            for m in m_list:
+                s_key = (m["ep"], m["version"], m["wires_lr"])
+                if s_key not in sub_buckets:
+                    sub_buckets[s_key] = {
+                        "ep": m["ep"],
+                        "version": m["version"],
+                        "total_qty": 0,
+                        "wires_lr": m["wires_lr"],
+                        "sort_order": m["sort_order"],
+                    }
+                sub_buckets[s_key]["total_qty"] += m["qty"]
+                sub_buckets[s_key]["sort_order"] = min(sub_buckets[s_key]["sort_order"], m["sort_order"])
+            summary_list.extend(sub_buckets.values())
+
+    summary_list.extend(other_buckets.values())
     summary_list.sort(key=lambda x: (x["ep"], x["sort_order"]))
     total_qty = sum(x["total_qty"] for x in summary_list)
     return summary_list, total_qty
