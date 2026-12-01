@@ -330,39 +330,20 @@ def format_ep_pair_label(a_code, b_code):
     return f"E{ep_num_key(a_code)}/E{ep_num_key(b_code)}"
 
 
-# Build lookup: normalized code ("02") -> (pair_index, partner_normalized_code, pair_label)
-EP_PAIR_LOOKUP = {}
-for idx, (a_raw, b_raw) in enumerate(MERGED_EP_PAIRS):
-    a_norm = ep_num_key(a_raw)
-    b_norm = ep_num_key(b_raw)
-    label = format_ep_pair_label(a_norm, b_norm)
-    EP_PAIR_LOOKUP[a_norm] = (idx, b_norm, label)
-    EP_PAIR_LOOKUP[b_norm] = (idx, a_norm, label)
-
-
-def parse_wires_pair(wires_str):
-    if not wires_str or "/" not in str(wires_str):
-        return None, None
-    left_s, right_s = str(wires_str).split("/", 1)
-    left_s = left_s.strip()
-    right_s = right_s.strip()
-    try:
-        l_val = int(float(left_s)) if left_s != "-" else 0
-    except ValueError:
-        l_val = left_s
-    try:
-        r_val = int(float(right_s)) if right_s != "-" else 0
-    except ValueError:
-        r_val = right_s
-    return l_val, r_val
+def is_valid_wires_str(w_str):
+    if not w_str:
+        return False
+    s = str(w_str).strip()
+    return s not in ("", "-", "-/-", "None")
 
 
 def combine_wires_strings(w1_str, w2_str):
-    l1, r1 = parse_wires_pair(w1_str)
-    l2, r2 = parse_wires_pair(w2_str)
-    if isinstance(l1, int) and isinstance(l2, int) and isinstance(r1, int) and isinstance(r2, int):
-        return f"{l1 + l2}/{r1 + r2}"
-    return f"{w1_str} | {w2_str}"
+    # Take wires from one of the EPs in the pair instead of summing them
+    if is_valid_wires_str(w1_str):
+        return str(w1_str).strip()
+    if is_valid_wires_str(w2_str):
+        return str(w2_str).strip()
+    return "-"
 
 
 def sanitize_filename_part(text):
@@ -619,12 +600,6 @@ def load_synthese_data(excel_path):
 
 
 def apply_ep_pair_merging(raw_entries, wires_map):
-    """
-    raw_entries: list of dicts with keys:
-      ref_key, ep, ver, qty, sort_order
-    Merges configured EP pairs ONLY when both EPs of the pair appear for the same (ref_key, ver).
-    Preserves exact total quantity without double-counting.
-    """
     by_ref_ver = {}
     for item in raw_entries:
         group_key = (item["ref_key"], item["ver"])
@@ -632,7 +607,6 @@ def apply_ep_pair_merging(raw_entries, wires_map):
 
     merged_rows = []
     for (ref_key, ver_name), items in by_ref_ver.items():
-        # Map normalized EP code -> list of items
         by_norm_ep = {}
         for it in items:
             norm = ep_num_key(it["ep"])
@@ -640,7 +614,7 @@ def apply_ep_pair_merging(raw_entries, wires_map):
 
         consumed_norms = set()
 
-        for pair_idx, (a_raw, b_raw) in enumerate(MERGED_EP_PAIRS):
+        for a_raw, b_raw in MERGED_EP_PAIRS:
             a_norm = ep_num_key(a_raw)
             b_norm = ep_num_key(b_raw)
             if a_norm in by_norm_ep and b_norm in by_norm_ep:
@@ -649,7 +623,6 @@ def apply_ep_pair_merging(raw_entries, wires_map):
                 consumed_norms.add(a_norm)
                 consumed_norms.add(b_norm)
 
-                # Use the quantity from the input line (take first item's qty; if multiple lines exist, sum unique ref_keys)
                 qty_val = a_items[0]["qty"]
                 min_order = min(
                     min(x["sort_order"] for x in a_items),
@@ -657,7 +630,7 @@ def apply_ep_pair_merging(raw_entries, wires_map):
                 )
                 w_a = wires_map.get((a_items[0]["ep"], ver_name), "-")
                 w_b = wires_map.get((b_items[0]["ep"], ver_name), "-")
-                combined_wires = combine_wires_strings(w_a, w_b)
+                single_ep_wires = combine_wires_strings(w_a, w_b)
 
                 merged_rows.append({
                     "ref_key": ref_key,
@@ -666,7 +639,7 @@ def apply_ep_pair_merging(raw_entries, wires_map):
                     "ep": format_ep_pair_label(a_norm, b_norm),
                     "version": ver_name,
                     "qty": qty_val,
-                    "wires_lr": combined_wires,
+                    "wires_lr": single_ep_wires,
                     "sort_order": min_order,
                 })
 
@@ -692,7 +665,6 @@ def apply_ep_pair_merging(raw_entries, wires_map):
 
 def compute_matches(lines, selected_conds, deselected_conds, data):
     raw_entries = []
-    unmerged_total_qty = 0
 
     selected_set = set(selected_conds or [])
     deselected_set = set(deselected_conds or [])
@@ -729,7 +701,6 @@ def compute_matches(lines, selected_conds, deselected_conds, data):
                 if active["col"] in matched_col_indices:
                     found_any_row = True
                     ver_name = row["version"]
-                    unmerged_total_qty += qty
                     raw_entries.append({
                         "ref_key": f"{line_idx}_{active['full_ref']}",
                         "input": search_d,
@@ -766,7 +737,6 @@ def compute_matches(lines, selected_conds, deselected_conds, data):
         for m in merged_items
     ]
 
-    # Aggregate summary by (EP, Version) while keeping wires_lr
     cond_ver_qty = {}
     cond_ver_wires = {}
     total_qty = 0
