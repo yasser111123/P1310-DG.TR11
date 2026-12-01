@@ -306,6 +306,64 @@ SHEET_NAME = "Synthese"
 CAROUSEL_OPTIONS = ["CAROUSEL 1", "CAROUSEL 2", "CAROUSEL 3", "CAROUSEL 4"]
 SHIFT_OPTIONS = ["Matin", "AM"]
 
+# Specific EP pairs to merge into a single row when both appear in the same ref & version
+MERGED_EP_PAIRS = [
+    ("02", "04"),
+    ("03", "05"),
+    ("39", "40"),
+    ("06", "07"),
+    ("41", "42"),
+    ("50", "51"),
+    ("08", "09"),
+    ("10", "11"),
+    ("12", "13"),
+    ("20", "21"),
+]
+
+
+def ep_num_key(ep_str):
+    digits = "".join(c for c in str(ep_str or "") if c.isdigit())
+    return digits.zfill(2) if digits else str(ep_str or "").strip().upper()
+
+
+def format_ep_pair_label(a_code, b_code):
+    return f"E{ep_num_key(a_code)}/E{ep_num_key(b_code)}"
+
+
+# Build lookup: normalized code ("02") -> (pair_index, partner_normalized_code, pair_label)
+EP_PAIR_LOOKUP = {}
+for idx, (a_raw, b_raw) in enumerate(MERGED_EP_PAIRS):
+    a_norm = ep_num_key(a_raw)
+    b_norm = ep_num_key(b_raw)
+    label = format_ep_pair_label(a_norm, b_norm)
+    EP_PAIR_LOOKUP[a_norm] = (idx, b_norm, label)
+    EP_PAIR_LOOKUP[b_norm] = (idx, a_norm, label)
+
+
+def parse_wires_pair(wires_str):
+    if not wires_str or "/" not in str(wires_str):
+        return None, None
+    left_s, right_s = str(wires_str).split("/", 1)
+    left_s = left_s.strip()
+    right_s = right_s.strip()
+    try:
+        l_val = int(float(left_s)) if left_s != "-" else 0
+    except ValueError:
+        l_val = left_s
+    try:
+        r_val = int(float(right_s)) if right_s != "-" else 0
+    except ValueError:
+        r_val = right_s
+    return l_val, r_val
+
+
+def combine_wires_strings(w1_str, w2_str):
+    l1, r1 = parse_wires_pair(w1_str)
+    l2, r2 = parse_wires_pair(w2_str)
+    if isinstance(l1, int) and isinstance(l2, int) and isinstance(r1, int) and isinstance(r2, int):
+        return f"{l1 + l2}/{r1 + r2}"
+    return f"{w1_str} | {w2_str}"
+
 
 def sanitize_filename_part(text):
     cleaned = re.sub(r"[^A-Za-z0-9_-]+", "_", str(text or "").strip())
@@ -560,16 +618,89 @@ def load_synthese_data(excel_path):
     }
 
 
+def apply_ep_pair_merging(raw_entries, wires_map):
+    """
+    raw_entries: list of dicts with keys:
+      ref_key, ep, ver, qty, sort_order
+    Merges configured EP pairs ONLY when both EPs of the pair appear for the same (ref_key, ver).
+    Preserves exact total quantity without double-counting.
+    """
+    by_ref_ver = {}
+    for item in raw_entries:
+        group_key = (item["ref_key"], item["ver"])
+        by_ref_ver.setdefault(group_key, []).append(item)
+
+    merged_rows = []
+    for (ref_key, ver_name), items in by_ref_ver.items():
+        # Map normalized EP code -> list of items
+        by_norm_ep = {}
+        for it in items:
+            norm = ep_num_key(it["ep"])
+            by_norm_ep.setdefault(norm, []).append(it)
+
+        consumed_norms = set()
+
+        for pair_idx, (a_raw, b_raw) in enumerate(MERGED_EP_PAIRS):
+            a_norm = ep_num_key(a_raw)
+            b_norm = ep_num_key(b_raw)
+            if a_norm in by_norm_ep and b_norm in by_norm_ep:
+                a_items = by_norm_ep[a_norm]
+                b_items = by_norm_ep[b_norm]
+                consumed_norms.add(a_norm)
+                consumed_norms.add(b_norm)
+
+                # Use the quantity from the input line (take first item's qty; if multiple lines exist, sum unique ref_keys)
+                qty_val = a_items[0]["qty"]
+                min_order = min(
+                    min(x["sort_order"] for x in a_items),
+                    min(x["sort_order"] for x in b_items),
+                )
+                w_a = wires_map.get((a_items[0]["ep"], ver_name), "-")
+                w_b = wires_map.get((b_items[0]["ep"], ver_name), "-")
+                combined_wires = combine_wires_strings(w_a, w_b)
+
+                merged_rows.append({
+                    "ref_key": ref_key,
+                    "input": a_items[0]["input"],
+                    "reference": a_items[0]["reference"],
+                    "ep": format_ep_pair_label(a_norm, b_norm),
+                    "version": ver_name,
+                    "qty": qty_val,
+                    "wires_lr": combined_wires,
+                    "sort_order": min_order,
+                })
+
+        for it in items:
+            norm = ep_num_key(it["ep"])
+            if norm in consumed_norms:
+                continue
+            w_single = wires_map.get((it["ep"], ver_name), "-")
+            merged_rows.append({
+                "ref_key": ref_key,
+                "input": it["input"],
+                "reference": it["reference"],
+                "ep": it["ep"],
+                "version": ver_name,
+                "qty": it["qty"],
+                "wires_lr": w_single,
+                "sort_order": it["sort_order"],
+            })
+
+    merged_rows.sort(key=lambda r: r["sort_order"])
+    return merged_rows
+
+
 def compute_matches(lines, selected_conds, deselected_conds, data):
-    matches_table = []
-    cond_ver_qty = {}
-    total_qty = 0
+    raw_entries = []
+    unmerged_total_qty = 0
 
     selected_set = set(selected_conds or [])
     deselected_set = set(deselected_conds or [])
     has_ep_filter = bool(selected_set or deselected_set)
 
-    for line in lines:
+    order_counter = 0
+
+    for line_idx, line in enumerate(lines):
         qty, raw_ref = extract_ref_and_qty(line)
         search_d = clean_digits(raw_ref)
 
@@ -598,27 +729,57 @@ def compute_matches(lines, selected_conds, deselected_conds, data):
                 if active["col"] in matched_col_indices:
                     found_any_row = True
                     ver_name = row["version"]
-                    key = (cond_name, ver_name)
-                    cond_ver_qty[key] = cond_ver_qty.get(key, 0) + qty
-                    total_qty += qty
-                    matches_table.append({
-                        "Input": search_d,
-                        "Reference": active["full_ref"],
-                        "EP": cond_name,
-                        "Version": ver_name,
-                        "Qty": qty,
+                    unmerged_total_qty += qty
+                    raw_entries.append({
+                        "ref_key": f"{line_idx}_{active['full_ref']}",
+                        "input": search_d,
+                        "reference": active["full_ref"],
+                        "ep": cond_name,
+                        "ver": ver_name,
+                        "qty": qty,
+                        "sort_order": order_counter,
                     })
+                    order_counter += 1
 
         if not found_any_row and not has_ep_filter:
-            matches_table.append({
-                "Input": search_d,
-                "Reference": matched_cols[0]["full_ref"],
-                "EP": "Not in any EP",
-                "Version": "-",
-                "Qty": qty,
+            raw_entries.append({
+                "ref_key": f"{line_idx}_{matched_cols[0]['full_ref']}",
+                "input": search_d,
+                "reference": matched_cols[0]["full_ref"],
+                "ep": "Not in any EP",
+                "ver": "-",
+                "qty": qty,
+                "sort_order": order_counter,
             })
+            order_counter += 1
 
-    return matches_table, cond_ver_qty, total_qty
+    merged_items = apply_ep_pair_merging(raw_entries, data["wires_map"])
+
+    matches_table = [
+        {
+            "Input": m["input"],
+            "Reference": m["reference"],
+            "EP": m["ep"],
+            "Version": m["version"],
+            "Qty": m["qty"],
+        }
+        for m in merged_items
+    ]
+
+    # Aggregate summary by (EP, Version) while keeping wires_lr
+    cond_ver_qty = {}
+    cond_ver_wires = {}
+    total_qty = 0
+
+    for m in merged_items:
+        if m["ep"] == "Not in any EP":
+            continue
+        key = (m["ep"], m["version"])
+        cond_ver_qty[key] = cond_ver_qty.get(key, 0) + m["qty"]
+        cond_ver_wires[key] = m["wires_lr"]
+        total_qty += m["qty"]
+
+    return matches_table, cond_ver_qty, cond_ver_wires, total_qty
 
 
 def find_unmatched_refs(lines, data):
@@ -747,7 +908,9 @@ def render_main_window(mode_name, data, cond_choices):
         return
 
     lines = [ln.strip() for ln in input_text.strip().splitlines() if ln.strip()]
-    matches_table, cond_ver_qty, total_qty = compute_matches(lines, selected_conds, deselected_conds, data)
+    matches_table, cond_ver_qty, cond_ver_wires, total_qty = compute_matches(
+        lines, selected_conds, deselected_conds, data
+    )
     unmatched_refs = find_unmatched_refs(lines, data)
 
     st.markdown("---")
@@ -780,7 +943,7 @@ def render_main_window(mode_name, data, cond_choices):
             cond_ver_qty.items(),
             key=lambda item: (item[0][0], int(item[0][1]) if item[0][1].isdigit() else 9999)
         ):
-            wires_lr = data["wires_map"].get((cond_name, ver_name), "-")
+            wires_lr = cond_ver_wires.get((cond_name, ver_name), data["wires_map"].get((cond_name, ver_name), "-"))
             summary_rows.append({
                 "EP": cond_name,
                 "Version": ver_name,
