@@ -320,12 +320,9 @@ MERGED_EP_PAIRS = [
     ("20", "21"),
 ]
 
-# Special combined super-pairs:
-# (member_a, member_b, combined_ep_label, version_sep)
-SUPER_COMBINED_GROUPS = [
-    ("E02/E04", "E03/E05", "E02/E04|E03/E05", "|"),
-    ("ES1", "ES2", "ES1/ES2", "/"),
-]
+# Special combined super-pair ONLY for E02/E04 and E03/E05 sharing the same reference
+SUPER_PAIR_MEMBERS = ("E02/E04", "E03/E05")
+SUPER_PAIR_LABEL = "E02/E04|E03/E05"
 
 
 def ep_num_key(ep_str):
@@ -668,7 +665,8 @@ def apply_ep_pair_merging(raw_entries, wires_map):
                 "sort_order": it["sort_order"],
             })
 
-    # Step 2: Collapse configured super-pairs sharing the same reference (ref_key)
+    # Step 2: Collapse E02/E04 and E03/E05 into ONE row across the same reference
+    # (even when E02/E04 and E03/E05 appear on different versions, e.g. Version 1 and Version 2)
     by_ref_only = {}
     for row in merged_rows:
         by_ref_only.setdefault(row["ref_key"], []).append(row)
@@ -677,47 +675,42 @@ def apply_ep_pair_merging(raw_entries, wires_map):
     for ref_key, r_items in by_ref_only.items():
         first_by_ep = {}
         for r in r_items:
-            if r["ep"] not in first_by_ep:
+            if r["ep"] in SUPER_PAIR_MEMBERS and r["ep"] not in first_by_ep:
                 first_by_ep[r["ep"]] = r
 
-        consumed_super_members = set()
-        for m_a, m_b, combined_label, ver_sep in SUPER_COMBINED_GROUPS:
-            if m_a in first_by_ep and m_b in first_by_ep:
-                p1 = first_by_ep[m_a]
-                p2 = first_by_ep[m_b]
-                consumed_super_members.add(m_a)
-                consumed_super_members.add(m_b)
-                min_ord = min(p1["sort_order"], p2["sort_order"])
-                combined_ver = f"{p1['version']}{ver_sep}{p2['version']}"
-                combined_wires = f"{p1['wires_lr']} | {p2['wires_lr']}"
+        if SUPER_PAIR_MEMBERS[0] in first_by_ep and SUPER_PAIR_MEMBERS[1] in first_by_ep:
+            p1 = first_by_ep[SUPER_PAIR_MEMBERS[0]]
+            p2 = first_by_ep[SUPER_PAIR_MEMBERS[1]]
+            min_ord = min(p1["sort_order"], p2["sort_order"])
+            combined_ver = f"{p1['version']}|{p2['version']}"
+            combined_wires = f"{p1['wires_lr']} | {p2['wires_lr']}"
 
-                final_rows.append({
-                    "line_idx": p1["line_idx"],
-                    "ref_key": ref_key,
-                    "input": p1["input"],
-                    "reference": p1["reference"],
-                    "ep": combined_label,
-                    "version": combined_ver,
-                    "qty": p1["qty"],
-                    "wires_lr": combined_wires,
-                    "sort_order": min_ord,
-                })
+            final_rows.append({
+                "line_idx": p1["line_idx"],
+                "ref_key": ref_key,
+                "input": p1["input"],
+                "reference": p1["reference"],
+                "ep": SUPER_PAIR_LABEL,
+                "version": combined_ver,
+                "qty": p1["qty"],
+                "wires_lr": combined_wires,
+                "sort_order": min_ord,
+            })
 
-        for r in r_items:
-            if r["ep"] not in consumed_super_members:
-                final_rows.append(r)
+            for r in r_items:
+                if r["ep"] not in SUPER_PAIR_MEMBERS:
+                    final_rows.append(r)
+        else:
+            final_rows.extend(r_items)
 
     final_rows.sort(key=lambda r: r["sort_order"])
     return final_rows
 
 
 def build_summary_entries(merged_items):
-    super_member_to_group = {}
-    for m_a, m_b, combined_label, ver_sep in SUPER_COMBINED_GROUPS:
-        super_member_to_group[m_a] = (m_a, m_b, combined_label, ver_sep)
-        super_member_to_group[m_b] = (m_a, m_b, combined_label, ver_sep)
-
-    super_by_group_and_line = {}
+    # Collapse E02/E04 and E03/E05 across all matched items so they always appear together
+    # as E02/E04|E03/E05 in a single summary row when both are present
+    super_by_pair = {}
     other_buckets = {}
 
     for m in merged_items:
@@ -725,10 +718,8 @@ def build_summary_entries(merged_items):
         if ep_name == "Not in any EP":
             continue
 
-        if ep_name in super_member_to_group:
-            grp_info = super_member_to_group[ep_name]
-            line_k = m["line_idx"]
-            super_by_group_and_line.setdefault(grp_info, {}).setdefault(line_k, {}).setdefault(ep_name, []).append(m)
+        if ep_name in SUPER_PAIR_MEMBERS:
+            super_by_pair.setdefault(ep_name, []).append(m)
         else:
             key = (ep_name, m["version"], m["wires_lr"])
             if key not in other_buckets:
@@ -744,84 +735,54 @@ def build_summary_entries(merged_items):
 
     summary_list = []
 
-    for (m_a, m_b, combined_label, ver_sep), lines_map in super_by_group_and_line.items():
-        # Group lines where both m_a and m_b appear (or collapse across lines if both appear overall)
-        all_a = []
-        all_b = []
-        for l_idx, ep_map in lines_map.items():
-            all_a.extend(ep_map.get(m_a, []))
-            all_b.extend(ep_map.get(m_b, []))
+    if SUPER_PAIR_MEMBERS[0] in super_by_pair and SUPER_PAIR_MEMBERS[1] in super_by_pair:
+        items_1 = super_by_pair[SUPER_PAIR_MEMBERS[0]]
+        items_2 = super_by_pair[SUPER_PAIR_MEMBERS[1]]
 
-        if all_a and all_b:
-            # Pair items by line_idx when possible, or combine overall if both members exist for the ref
-            paired_line_indices = sorted(set(lines_map.keys()))
-            for l_idx in paired_line_indices:
-                ep_map = lines_map[l_idx]
-                a_list = ep_map.get(m_a, [])
-                b_list = ep_map.get(m_b, [])
-                if a_list and b_list:
-                    ver_1 = ver_sep.join(dict.fromkeys(str(x["version"]) for x in a_list))
-                    ver_2 = ver_sep.join(dict.fromkeys(str(x["version"]) for x in b_list))
-                    wires_1 = " | ".join(dict.fromkeys(str(x["wires_lr"]) for x in a_list))
-                    wires_2 = " | ".join(dict.fromkeys(str(x["wires_lr"]) for x in b_list))
-                    qty_val = a_list[0]["qty"]
-                    min_ord = min(
-                        min(x["sort_order"] for x in a_list),
-                        min(x["sort_order"] for x in b_list),
-                    )
-                    summary_list.append({
-                        "ep": combined_label,
-                        "version": f"{ver_1}{ver_sep}{ver_2}",
-                        "total_qty": qty_val,
-                        "wires_lr": f"{wires_1} | {wires_2}",
-                        "sort_order": min_ord,
-                    })
-                else:
-                    for stray_list in (a_list, b_list):
-                        for m in stray_list:
-                            summary_list.append({
-                                "ep": m["ep"],
-                                "version": m["version"],
-                                "total_qty": m["qty"],
-                                "wires_lr": m["wires_lr"],
-                                "sort_order": m["sort_order"],
-                            })
-        else:
-            for m_list in (all_a, all_b):
-                sub_buckets = {}
-                for m in m_list:
-                    s_key = (m["ep"], m["version"], m["wires_lr"])
-                    if s_key not in sub_buckets:
-                        sub_buckets[s_key] = {
-                            "ep": m["ep"],
-                            "version": m["version"],
-                            "total_qty": 0,
-                            "wires_lr": m["wires_lr"],
-                            "sort_order": m["sort_order"],
-                        }
-                    sub_buckets[s_key]["total_qty"] += m["qty"]
-                    sub_buckets[s_key]["sort_order"] = min(sub_buckets[s_key]["sort_order"], m["sort_order"])
-                summary_list.extend(sub_buckets.values())
+        ver_1 = "|".join(dict.fromkeys(str(x["version"]) for x in items_1))
+        ver_2 = "|".join(dict.fromkeys(str(x["version"]) for x in items_2))
+        wires_1 = " | ".join(dict.fromkeys(str(x["wires_lr"]) for x in items_1))
+        wires_2 = " | ".join(dict.fromkeys(str(x["wires_lr"]) for x in items_2))
 
-    # Merge identical (ep, version, wires_lr) rows in summary_list cleanly
-    consolidated = {}
-    for item in summary_list:
-        c_key = (item["ep"], item["version"], item["wires_lr"])
-        if c_key not in consolidated:
-            consolidated[c_key] = {
-                "ep": item["ep"],
-                "version": item["version"],
-                "total_qty": 0,
-                "wires_lr": item["wires_lr"],
-                "sort_order": item["sort_order"],
-            }
-        consolidated[c_key]["total_qty"] += item["total_qty"]
-        consolidated[c_key]["sort_order"] = min(consolidated[c_key]["sort_order"], item["sort_order"])
+        qty_by_line = {}
+        for x in items_1 + items_2:
+            l_idx = x["line_idx"]
+            if l_idx not in qty_by_line:
+                qty_by_line[l_idx] = x["qty"]
 
-    final_summary = list(consolidated.values()) + list(other_buckets.values())
-    final_summary.sort(key=lambda x: (x["ep"], x["sort_order"]))
-    total_qty = sum(x["total_qty"] for x in final_summary)
-    return final_summary, total_qty
+        min_ord = min(
+            min(x["sort_order"] for x in items_1),
+            min(x["sort_order"] for x in items_2),
+        )
+
+        summary_list.append({
+            "ep": SUPER_PAIR_LABEL,
+            "version": f"{ver_1}|{ver_2}",
+            "total_qty": sum(qty_by_line.values()),
+            "wires_lr": f"{wires_1} | {wires_2}",
+            "sort_order": min_ord,
+        })
+    else:
+        for ep_member, m_list in super_by_pair.items():
+            sub_buckets = {}
+            for m in m_list:
+                s_key = (m["ep"], m["version"], m["wires_lr"])
+                if s_key not in sub_buckets:
+                    sub_buckets[s_key] = {
+                        "ep": m["ep"],
+                        "version": m["version"],
+                        "total_qty": 0,
+                        "wires_lr": m["wires_lr"],
+                        "sort_order": m["sort_order"],
+                    }
+                sub_buckets[s_key]["total_qty"] += m["qty"]
+                sub_buckets[s_key]["sort_order"] = min(sub_buckets[s_key]["sort_order"], m["sort_order"])
+            summary_list.extend(sub_buckets.values())
+
+    summary_list.extend(other_buckets.values())
+    summary_list.sort(key=lambda x: (x["ep"], x["sort_order"]))
+    total_qty = sum(x["total_qty"] for x in summary_list)
+    return summary_list, total_qty
 
 
 def compute_matches(lines, selected_conds, deselected_conds, data):
