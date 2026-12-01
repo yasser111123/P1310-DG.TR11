@@ -320,8 +320,8 @@ MERGED_EP_PAIRS = [
     ("20", "21"),
 ]
 
-# Only E02/E04 and E03/E05 combine multiple versions into "v1//v2" and "w1 // w2"
-DOUBLE_SLASH_PAIR_LABELS = {"E02/E04", "E03/E05"}
+# Only these two merged EPs collapse different versions into one row ("2|1", "3/1 | 2/2")
+MULTI_VERSION_COLLAPSE_EPS = {"E02/E04", "E03/E05"}
 
 
 def ep_num_key(ep_str):
@@ -665,79 +665,6 @@ def apply_ep_pair_merging(raw_entries, wires_map):
     return merged_rows
 
 
-def build_summary_entries(merged_items):
-    """
-    Builds summary rows for Versions And Quantity:
-    - For E02/E04 and E03/E05: if multiple versions exist for the same EP with the same Qty,
-      combine them into a single row with Version = "v1//v2", Total Qty = qty, Wires (L/R) = "w1 // w2".
-    - All other EPs / pairs remain as standard rows.
-    """
-    grouped = {}
-    for m in merged_items:
-        if m["ep"] == "Not in any EP":
-            continue
-        ep_name = m["ep"]
-        ver_name = str(m["version"])
-        qty_val = m["qty"]
-        wires_val = m["wires_lr"]
-
-        if ep_name in DOUBLE_SLASH_PAIR_LABELS:
-            g_key = (ep_name, qty_val)
-        else:
-            g_key = (ep_name, ver_name, qty_val)
-
-        if g_key not in grouped:
-            grouped[g_key] = {
-                "ep": ep_name,
-                "qty": qty_val,
-                "versions": [ver_name],
-                "wires": [wires_val],
-                "first_order": m["sort_order"],
-            }
-        else:
-            if ver_name not in grouped[g_key]["versions"]:
-                grouped[g_key]["versions"].append(ver_name)
-                grouped[g_key]["wires"].append(wires_val)
-
-    summary_entries = []
-    total_qty = 0
-
-    for g in grouped.values():
-        ep_name = g["ep"]
-        qty_val = g["qty"]
-        total_qty += qty_val
-
-        if ep_name in DOUBLE_SLASH_PAIR_LABELS and len(g["versions"]) > 1:
-            # Sort versions descending if numeric (e.g. 2 then 1 -> "2//1")
-            ver_wire_pairs = list(zip(g["versions"], g["wires"]))
-            ver_wire_pairs.sort(
-                key=lambda vw: (int(vw[0]) if vw[0].isdigit() else -1, vw[0]),
-                reverse=True,
-            )
-            ver_display = "//".join(vw[0] for vw in ver_wire_pairs)
-            wires_display = " // ".join(vw[1] for vw in ver_wire_pairs)
-        else:
-            ver_display = g["versions"][0]
-            wires_display = g["wires"][0]
-
-        summary_entries.append({
-            "ep": ep_name,
-            "version": ver_display,
-            "total_qty": qty_val,
-            "wires_lr": wires_display,
-            "sort_order": g["first_order"],
-        })
-
-    summary_entries.sort(
-        key=lambda item: (
-            item["ep"],
-            int(item["version"]) if item["version"].isdigit() else 9999,
-            item["version"],
-        )
-    )
-    return summary_entries, total_qty
-
-
 def compute_matches(lines, selected_conds, deselected_conds, data):
     raw_entries = []
 
@@ -812,8 +739,57 @@ def compute_matches(lines, selected_conds, deselected_conds, data):
         for m in merged_items
     ]
 
-    summary_entries, total_qty = build_summary_entries(merged_items)
-    return matches_table, summary_entries, total_qty
+    # Build summary entries: for E02/E04 and E03/E05, merge across versions for the same (ref_key, ep)
+    summary_entries = []
+    collapsed_groups = {}
+
+    for m in merged_items:
+        if m["ep"] == "Not in any EP":
+            continue
+
+        if m["ep"] in MULTI_VERSION_COLLAPSE_EPS:
+            grp_key = (m["ref_key"], m["ep"])
+            if grp_key not in collapsed_groups:
+                entry = {
+                    "ep": m["ep"],
+                    "versions": [],
+                    "qty": m["qty"],
+                    "wires_list": [],
+                    "sort_order": m["sort_order"],
+                }
+                collapsed_groups[grp_key] = entry
+                summary_entries.append(entry)
+            else:
+                entry = collapsed_groups[grp_key]
+
+            if m["version"] not in entry["versions"]:
+                entry["versions"].append(m["version"])
+            entry["wires_list"].append(m["wires_lr"])
+        else:
+            summary_entries.append({
+                "ep": m["ep"],
+                "versions": [m["version"]],
+                "qty": m["qty"],
+                "wires_list": [m["wires_lr"]],
+                "sort_order": m["sort_order"],
+            })
+
+    summary_entries.sort(key=lambda e: e["sort_order"])
+
+    summary_items = []
+    total_qty = 0
+    for se in summary_entries:
+        ver_display = "|".join(se["versions"])
+        wires_display = " | ".join(se["wires_list"])
+        summary_items.append({
+            "ep": se["ep"],
+            "version": ver_display,
+            "qty": se["qty"],
+            "wires_lr": wires_display,
+        })
+        total_qty += se["qty"]
+
+    return matches_table, summary_items, total_qty
 
 
 def find_unmatched_refs(lines, data):
@@ -942,7 +918,7 @@ def render_main_window(mode_name, data, cond_choices):
         return
 
     lines = [ln.strip() for ln in input_text.strip().splitlines() if ln.strip()]
-    matches_table, summary_entries, total_qty = compute_matches(
+    matches_table, summary_items, total_qty = compute_matches(
         lines, selected_conds, deselected_conds, data
     )
     unmatched_refs = find_unmatched_refs(lines, data)
@@ -973,12 +949,12 @@ def render_main_window(mode_name, data, cond_choices):
 
         st.markdown("### 📊Versions And Quantity ")
         summary_rows = []
-        for entry in summary_entries:
+        for item in summary_items:
             summary_rows.append({
-                "EP": entry["ep"],
-                "Version": entry["version"],
-                "Total Qty": entry["total_qty"],
-                "Wires (L/R)": entry["wires_lr"],
+                "EP": item["ep"],
+                "Version": item["version"],
+                "Total Qty": item["qty"],
+                "Wires (L/R)": item["wires_lr"],
             })
 
         if summary_rows:
@@ -1012,11 +988,11 @@ def render_main_window(mode_name, data, cond_choices):
     else:
         st.markdown("### 📊Versions And Quantity ")
         summary_rows = []
-        for entry in summary_entries:
+        for item in summary_items:
             summary_rows.append({
-                "EP": entry["ep"],
-                "Version": entry["version"],
-                "Total Qty": entry["total_qty"],
+                "EP": item["ep"],
+                "Version": item["version"],
+                "Total Qty": item["qty"],
                 "Status": "",
                 "Delivered": "",
             })
