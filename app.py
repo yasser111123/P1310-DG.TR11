@@ -81,33 +81,33 @@ else:
     warn_border = "#d97706"
     warn_text = "#fde68a"
 
-is_print = st.session_state.active_mode == "Print"
+active_mode = st.session_state.active_mode
 
-# Distinct active colors for Prog vs Print
-if not is_print:
-    prog_bg = "#2563eb"
-    prog_txt = "#ffffff"
-    prog_border = "#60a5fa"
-    prog_shadow = "0 0 14px rgba(37, 99, 235, 0.55)"
+# Distinct active colors for Prog, Print, and Shift Leaders
+prog_bg = "#2563eb" if active_mode == "Prog" else inactive_mode_bg
+prog_txt = "#ffffff" if active_mode == "Prog" else inactive_mode_txt
+prog_border = "#60a5fa" if active_mode == "Prog" else inactive_mode_border
+prog_shadow = "0 0 14px rgba(37, 99, 235, 0.55)" if active_mode == "Prog" else "none"
 
-    print_bg = inactive_mode_bg
-    print_txt = inactive_mode_txt
-    print_border = inactive_mode_border
-    print_shadow = "none"
+print_bg = "#7c3aed" if active_mode == "Print" else inactive_mode_bg
+print_txt = "#ffffff" if active_mode == "Print" else inactive_mode_txt
+print_border = "#a78bfa" if active_mode == "Print" else inactive_mode_border
+print_shadow = "0 0 14px rgba(124, 58, 237, 0.55)" if active_mode == "Print" else "none"
+
+sl_bg = "#059669" if active_mode == "Shift Leaders" else inactive_mode_bg
+sl_txt = "#ffffff" if active_mode == "Shift Leaders" else inactive_mode_txt
+sl_border = "#34d399" if active_mode == "Shift Leaders" else inactive_mode_border
+sl_shadow = "0 0 14px rgba(5, 150, 105, 0.55)" if active_mode == "Shift Leaders" else "none"
+
+if active_mode == "Prog":
     mode_badge_color = "#3b82f6"
     mode_badge_text = "PROG"
-else:
-    prog_bg = inactive_mode_bg
-    prog_txt = inactive_mode_txt
-    prog_border = inactive_mode_border
-    prog_shadow = "none"
-
-    print_bg = "#7c3aed"
-    print_txt = "#ffffff"
-    print_border = "#a78bfa"
-    print_shadow = "0 0 14px rgba(124, 58, 237, 0.55)"
+elif active_mode == "Print":
     mode_badge_color = "#8b5cf6"
     mode_badge_text = "PRINT"
+else:
+    mode_badge_color = "#10b981"
+    mode_badge_text = "SHIFT LEADERS"
 
 st.markdown(f"""
     <style>
@@ -201,7 +201,7 @@ st.markdown(f"""
         box-shadow: none !important;
     }}
 
-    /* Keep Prog & Print side-by-side and close on both PC and phone */
+    /* Keep Prog, Print & Shift Leaders side-by-side on both PC and phone */
     [data-testid="stHorizontalBlock"]:has(.st-key-mode_prog_btn) {{
         display: flex !important;
         flex-direction: row !important;
@@ -217,14 +217,17 @@ st.markdown(f"""
         min-width: 0 !important;
     }}
     .st-key-mode_prog_btn button,
-    .st-key-mode_print_btn button {{
-        width: 112px !important;
-        min-width: 112px !important;
+    .st-key-mode_print_btn button,
+    .st-key-mode_sl_btn button {{
+        min-width: 106px !important;
         padding: 9px 14px !important;
         border-radius: 10px !important;
         font-size: 14px !important;
         font-weight: 800 !important;
         transition: all 0.2s ease !important;
+    }}
+    .st-key-mode_sl_btn button {{
+        min-width: 132px !important;
     }}
     .st-key-mode_prog_btn button {{
         background-color: {prog_bg} !important;
@@ -244,6 +247,16 @@ st.markdown(f"""
     }}
     .st-key-mode_print_btn button:hover {{
         background-color: {print_bg} !important;
+        opacity: 0.92;
+    }}
+    .st-key-mode_sl_btn button {{
+        background-color: {sl_bg} !important;
+        color: {sl_txt} !important;
+        border: 1.5px solid {sl_border} !important;
+        box-shadow: {sl_shadow} !important;
+    }}
+    .st-key-mode_sl_btn button:hover {{
+        background-color: {sl_bg} !important;
         opacity: 0.92;
     }}
 
@@ -354,8 +367,8 @@ def sanitize_filename_part(text):
     return cleaned.strip("_")
 
 
-def build_print_xlsx_filename(carousel_val, shift_val, matched_refs_text, dt_obj):
-    parts = ["P1310_PDB_DG"]
+def build_print_xlsx_filename(carousel_val, shift_val, matched_refs_text, dt_obj, prefix="P1310_PDB_DG"):
+    parts = [prefix]
     c_part = sanitize_filename_part(carousel_val)
     s_part = sanitize_filename_part(shift_val)
     if c_part:
@@ -603,7 +616,6 @@ def load_synthese_data(excel_path):
 
 
 def apply_ep_pair_merging(raw_entries, wires_map):
-    # Step 1: Merge standard pairs (E02/E04, E03/E05, etc.) per (ref_key, ver)
     by_ref_ver = {}
     for item in raw_entries:
         group_key = (item["ref_key"], item["ver"])
@@ -665,8 +677,6 @@ def apply_ep_pair_merging(raw_entries, wires_map):
                 "sort_order": it["sort_order"],
             })
 
-    # Step 2: Collapse E02/E04 and E03/E05 into ONE row across the same reference
-    # (even when E02/E04 and E03/E05 appear on different versions, e.g. Version 1 and Version 2)
     by_ref_only = {}
     for row in merged_rows:
         by_ref_only.setdefault(row["ref_key"], []).append(row)
@@ -708,8 +718,6 @@ def apply_ep_pair_merging(raw_entries, wires_map):
 
 
 def build_summary_entries(merged_items):
-    # Collapse E02/E04 and E03/E05 across all matched items so they always appear together
-    # as E02/E04|E03/E05 in a single summary row when both are present
     super_by_pair = {}
     other_buckets = {}
 
@@ -763,7 +771,7 @@ def build_summary_entries(merged_items):
             "sort_order": min_ord,
         })
     else:
-        for ep_member, m_list in super_by_pair.items():
+        for _, m_list in super_by_pair.items():
             sub_buckets = {}
             for m in m_list:
                 s_key = (m["ep"], m["version"], m["wires_lr"])
@@ -902,24 +910,26 @@ def extract_entered_refs_stacked(lines, data):
 
 
 def render_main_window(mode_name, data, cond_choices):
+    state_key = sanitize_filename_part(mode_name) or "Mode"
+
     st.markdown("### 📝 Write down the reference with quantity :")
     input_text = st.text_area(
         "",
         height=160,
         placeholder="Example :\n0122 126\n0510 21",
-        key=f"input_text_{mode_name}",
+        key=f"input_text_{state_key}",
     )
 
     selected_carousel = None
     selected_shift = None
     selected_date = None
-    ep_key = f"filter_ep_{mode_name}"
-    deselect_ep_key = f"deselect_ep_{mode_name}"
+    ep_key = f"filter_ep_{state_key}"
+    deselect_ep_key = f"deselect_ep_{state_key}"
 
     if mode_name == "Prog":
         col_btn, col_filter, col_deselect = st.columns([1.2, 1, 1])
         with col_btn:
-            run_clicked = st.button("Press to Continue ", key=f"run_btn_{mode_name}")
+            run_clicked = st.button("Press to Continue ", key=f"run_btn_{state_key}")
         with col_filter:
             selected_conds = st.multiselect(
                 "Filter EP",
@@ -939,7 +949,7 @@ def render_main_window(mode_name, data, cond_choices):
     else:
         row1_btn, row1_ep, row1_deselect = st.columns([1.2, 1, 1])
         with row1_btn:
-            run_clicked = st.button("Press to Continue ", key=f"run_btn_{mode_name}")
+            run_clicked = st.button("Press to Continue ", key=f"run_btn_{state_key}")
         with row1_ep:
             selected_conds = st.multiselect(
                 "Filter EP",
@@ -964,7 +974,7 @@ def render_main_window(mode_name, data, cond_choices):
                 options=["All Carousels"] + CAROUSEL_OPTIONS,
                 index=0,
                 label_visibility="collapsed",
-                key=f"select_carousel_{mode_name}",
+                key=f"select_carousel_{state_key}",
             )
         with row2_shift:
             selected_shift = st.selectbox(
@@ -972,7 +982,7 @@ def render_main_window(mode_name, data, cond_choices):
                 options=["All Shifts"] + SHIFT_OPTIONS,
                 index=0,
                 label_visibility="collapsed",
-                key=f"select_shift_{mode_name}",
+                key=f"select_shift_{state_key}",
             )
         with row2_date:
             selected_date = st.date_input(
@@ -980,7 +990,7 @@ def render_main_window(mode_name, data, cond_choices):
                 value=datetime.now().date(),
                 format="DD/MM/YYYY",
                 label_visibility="collapsed",
-                key=f"select_date_{mode_name}",
+                key=f"select_date_{state_key}",
             )
 
     if not run_clicked or data is None:
@@ -999,7 +1009,7 @@ def render_main_window(mode_name, data, cond_choices):
     st.markdown("---")
 
     if unmatched_refs:
-        if mode_name == "Print":
+        if mode_name in ("Print", "Shift Leaders"):
             st.warning(f"⚠️ Reference(s) not found in database and excluded from Excel: {', '.join(unmatched_refs)}")
         else:
             st.warning(f"⚠️ Reference(s) not found in database: {', '.join(unmatched_refs)}")
@@ -1015,9 +1025,9 @@ def render_main_window(mode_name, data, cond_choices):
             st.download_button(
                 label="📥 Export Details (.xlsx)",
                 data=details_xlsx,
-                file_name=f"DG_TR11_{mode_name}_References_Details.xlsx",
+                file_name=f"DG_TR11_{state_key}_References_Details.xlsx",
                 mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-                key=f"export_details_xlsx_{mode_name}",
+                key=f"export_details_xlsx_{state_key}",
             )
 
         st.markdown("### 📊Versions And Quantity ")
@@ -1053,9 +1063,9 @@ def render_main_window(mode_name, data, cond_choices):
             st.download_button(
                 label="📥 Export Versions & Qty (.xlsx)",
                 data=summary_xlsx,
-                file_name=f"DG_TR11_{mode_name}_Versions_And_Quantity.xlsx",
+                file_name=f"DG_TR11_{state_key}_Versions_And_Quantity.xlsx",
                 mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-                key=f"export_summary_xlsx_{mode_name}",
+                key=f"export_summary_xlsx_{state_key}",
             )
 
     else:
@@ -1104,13 +1114,26 @@ def render_main_window(mode_name, data, cond_choices):
             (("Date", export_date_str), ("Released in", released_in_val)),
         ]
 
+        xlsx_title_banner = (
+            "P1310 PDB DG - SHIFT LEADERS"
+            if mode_name == "Shift Leaders"
+            else "P1310 PDB DG"
+        )
+        xlsx_prefix = (
+            "Shift_Leaders_P1310_PDB_DG"
+            if mode_name == "Shift Leaders"
+            else "P1310_PDB_DG"
+        )
+
         summary_xlsx = build_single_table_xlsx(
             "Versions And Quantity",
             summary_rows,
             top_banner_lines=top_banner,
-            title_banner="P1310 PDB DG",
+            title_banner=xlsx_title_banner,
         )
-        smart_print_filename = build_print_xlsx_filename(carousel_val, shift_val, ref_val_stacked, now_dt)
+        smart_print_filename = build_print_xlsx_filename(
+            carousel_val, shift_val, ref_val_stacked, now_dt, prefix=xlsx_prefix
+        )
         sum_btn_col, _ = st.columns([1.2, 1])
         with sum_btn_col:
             st.download_button(
@@ -1118,7 +1141,7 @@ def render_main_window(mode_name, data, cond_choices):
                 data=summary_xlsx,
                 file_name=smart_print_filename,
                 mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-                key=f"export_summary_xlsx_{mode_name}",
+                key=f"export_summary_xlsx_{state_key}",
             )
 
 
@@ -1127,8 +1150,8 @@ st.markdown(
     unsafe_allow_html=True,
 )
 
-# Prog and Print buttons side-by-side under the logo on both PC and mobile
-m_col1, m_col2 = st.columns([1, 1], gap="small")
+# Prog, Print, and Shift Leaders buttons side-by-side under the logo on both PC and mobile
+m_col1, m_col2, m_col3 = st.columns([1, 1, 1.2], gap="small")
 with m_col1:
     if st.button("Prog", key="mode_prog_btn"):
         if st.session_state.active_mode != "Prog":
@@ -1138,6 +1161,11 @@ with m_col2:
     if st.button("Print", key="mode_print_btn"):
         if st.session_state.active_mode != "Print":
             st.session_state.active_mode = "Print"
+            st.rerun()
+with m_col3:
+    if st.button("Shift Leaders", key="mode_sl_btn"):
+        if st.session_state.active_mode != "Shift Leaders":
+            st.session_state.active_mode = "Shift Leaders"
             st.rerun()
 
 st.markdown(
