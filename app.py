@@ -351,6 +351,10 @@ MERGED_EP_PAIRS = [
 SUPER_PAIR_MEMBERS = ("E02/E04", "E03/E05")
 SUPER_PAIR_LABEL = "E02/E04|E03/E05"
 
+# Special combined pair ONLY for ES1 and ES2 sharing the same reference
+ES_PAIR_MEMBERS = ("ES1", "ES2")
+ES_PAIR_LABEL = "ES1/ES2"
+
 
 def ep_num_key(ep_str):
     digits = "".join(c for c in str(ep_str or "") if c.isdigit())
@@ -734,12 +738,14 @@ def apply_ep_pair_merging(raw_entries, wires_map):
             if r["ep"] in SUPER_PAIR_MEMBERS and r["ep"] not in first_by_ep:
                 first_by_ep[r["ep"]] = r
 
+        consumed_super = set()
         if SUPER_PAIR_MEMBERS[0] in first_by_ep and SUPER_PAIR_MEMBERS[1] in first_by_ep:
             p1 = first_by_ep[SUPER_PAIR_MEMBERS[0]]
             p2 = first_by_ep[SUPER_PAIR_MEMBERS[1]]
             min_ord = min(p1["sort_order"], p2["sort_order"])
             combined_ver = f"{p1['version']}|{p2['version']}"
             combined_wires = f"{p1['wires_lr']} | {p2['wires_lr']}"
+            consumed_super.update(SUPER_PAIR_MEMBERS)
 
             final_rows.append({
                 "line_idx": p1["line_idx"],
@@ -753,11 +759,35 @@ def apply_ep_pair_merging(raw_entries, wires_map):
                 "sort_order": min_ord,
             })
 
-            for r in r_items:
-                if r["ep"] not in SUPER_PAIR_MEMBERS:
-                    final_rows.append(r)
-        else:
-            final_rows.extend(r_items)
+        first_by_es = {}
+        for r in r_items:
+            if r["ep"] in ES_PAIR_MEMBERS and r["ep"] not in first_by_es:
+                first_by_es[r["ep"]] = r
+
+        consumed_es = set()
+        if ES_PAIR_MEMBERS[0] in first_by_es and ES_PAIR_MEMBERS[1] in first_by_es:
+            e1 = first_by_es[ES_PAIR_MEMBERS[0]]
+            e2 = first_by_es[ES_PAIR_MEMBERS[1]]
+            min_ord = min(e1["sort_order"], e2["sort_order"])
+            combined_ver = f"{e1['version']}/{e2['version']}"
+            combined_wires = f"{e1['wires_lr']} | {e2['wires_lr']}"
+            consumed_es.update(ES_PAIR_MEMBERS)
+
+            final_rows.append({
+                "line_idx": e1["line_idx"],
+                "ref_key": ref_key,
+                "input": e1["input"],
+                "reference": e1["reference"],
+                "ep": ES_PAIR_LABEL,
+                "version": combined_ver,
+                "qty": e1["qty"],
+                "wires_lr": combined_wires,
+                "sort_order": min_ord,
+            })
+
+        for r in r_items:
+            if r["ep"] not in consumed_super and r["ep"] not in consumed_es:
+                final_rows.append(r)
 
     final_rows.sort(key=lambda r: r["sort_order"])
     return final_rows
@@ -765,6 +795,7 @@ def apply_ep_pair_merging(raw_entries, wires_map):
 
 def build_summary_entries(merged_items):
     super_by_pair = {}
+    es_by_pair = {}
     other_buckets = {}
 
     for m in merged_items:
@@ -774,6 +805,8 @@ def build_summary_entries(merged_items):
 
         if ep_name in SUPER_PAIR_MEMBERS:
             super_by_pair.setdefault(ep_name, []).append(m)
+        elif ep_name in ES_PAIR_MEMBERS:
+            es_by_pair.setdefault(ep_name, []).append(m)
         else:
             key = (ep_name, m["version"], m["wires_lr"])
             if key not in other_buckets:
@@ -818,6 +851,71 @@ def build_summary_entries(merged_items):
         })
     else:
         for _, m_list in super_by_pair.items():
+            sub_buckets = {}
+            for m in m_list:
+                s_key = (m["ep"], m["version"], m["wires_lr"])
+                if s_key not in sub_buckets:
+                    sub_buckets[s_key] = {
+                        "ep": m["ep"],
+                        "version": m["version"],
+                        "total_qty": 0,
+                        "wires_lr": m["wires_lr"],
+                        "sort_order": m["sort_order"],
+                    }
+                sub_buckets[s_key]["total_qty"] += m["qty"]
+                sub_buckets[s_key]["sort_order"] = min(sub_buckets[s_key]["sort_order"], m["sort_order"])
+            summary_list.extend(sub_buckets.values())
+
+    if ES_PAIR_MEMBERS[0] in es_by_pair and ES_PAIR_MEMBERS[1] in es_by_pair:
+        es_items_1 = es_by_pair[ES_PAIR_MEMBERS[0]]
+        es_items_2 = es_by_pair[ES_PAIR_MEMBERS[1]]
+
+        # Pair per ref_key when both ES1 and ES2 exist on the same reference
+        by_ref_1 = {}
+        for x in es_items_1:
+            by_ref_1.setdefault(x["ref_key"], x)
+        by_ref_2 = {}
+        for x in es_items_2:
+            by_ref_2.setdefault(x["ref_key"], x)
+
+        common_refs = [rk for rk in by_ref_1 if rk in by_ref_2]
+        if common_refs:
+            for rk in common_refs:
+                x1 = by_ref_1[rk]
+                x2 = by_ref_2[rk]
+                summary_list.append({
+                    "ep": ES_PAIR_LABEL,
+                    "version": f"{x1['version']}/{x2['version']}",
+                    "total_qty": x1["qty"],
+                    "wires_lr": f"{x1['wires_lr']} | {x2['wires_lr']}",
+                    "sort_order": min(x1["sort_order"], x2["sort_order"]),
+                })
+        else:
+            ver_1 = "/".join(dict.fromkeys(str(x["version"]) for x in es_items_1))
+            ver_2 = "/".join(dict.fromkeys(str(x["version"]) for x in es_items_2))
+            wires_1 = " | ".join(dict.fromkeys(str(x["wires_lr"]) for x in es_items_1))
+            wires_2 = " | ".join(dict.fromkeys(str(x["wires_lr"]) for x in es_items_2))
+
+            qty_by_line = {}
+            for x in es_items_1 + es_items_2:
+                l_idx = x["line_idx"]
+                if l_idx not in qty_by_line:
+                    qty_by_line[l_idx] = x["qty"]
+
+            min_ord = min(
+                min(x["sort_order"] for x in es_items_1),
+                min(x["sort_order"] for x in es_items_2),
+            )
+
+            summary_list.append({
+                "ep": ES_PAIR_LABEL,
+                "version": f"{ver_1}/{ver_2}",
+                "total_qty": sum(qty_by_line.values()),
+                "wires_lr": f"{wires_1} | {wires_2}",
+                "sort_order": min_ord,
+            })
+    else:
+        for _, m_list in es_by_pair.items():
             sub_buckets = {}
             for m in m_list:
                 s_key = (m["ep"], m["version"], m["wires_lr"])
