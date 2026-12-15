@@ -400,16 +400,25 @@ def sanitize_filename_part(text):
     return cleaned.strip("_")
 
 
-def build_print_xlsx_filename(carousel_val, shift_val, matched_refs_text, dt_obj, prefix="P1310_PDB_DG", leader_val=None):
+def build_print_xlsx_filename(
+    carousel_val,
+    shift_val,
+    matched_refs_text,
+    dt_obj,
+    prefix="P1310_PDB_DG",
+    leader_val=None,
+    include_carousel=True,
+):
     parts = [prefix]
     if leader_val and leader_val != "All Shift Leaders":
         l_part = sanitize_filename_part(leader_val)
         if l_part:
             parts.append(l_part)
-    c_part = sanitize_filename_part(carousel_val)
+    if include_carousel and carousel_val:
+        c_part = sanitize_filename_part(carousel_val)
+        if c_part:
+            parts.append(c_part)
     s_part = sanitize_filename_part(shift_val)
-    if c_part:
-        parts.append(c_part)
     if s_part:
         parts.append(s_part)
 
@@ -1188,13 +1197,15 @@ def render_main_window(mode_name, data, cond_choices):
         ref_val_stacked = extract_entered_refs_stacked(lines, data)
 
         if mode_name == "Shift Leaders":
-            carousel_val = shift_val
+            carousel_val = None
+            include_carousel = False
             top_banner = [
-                (("Carousel / Shift", shift_val), ("Ref", ref_val_stacked)),
+                (("Shift", shift_val), ("Ref", ref_val_stacked)),
                 (("Date", export_date_str), ("Released in", released_in_val)),
             ]
         else:
             carousel_val = selected_carousel if selected_carousel else "All Carousels"
+            include_carousel = True
             top_banner = [
                 (("Carousel / Shift", f"{carousel_val} / {shift_val}"), ("Ref", ref_val_stacked)),
                 (("Date", export_date_str), ("Released in", released_in_val)),
@@ -1225,6 +1236,7 @@ def render_main_window(mode_name, data, cond_choices):
             now_dt,
             prefix=xlsx_prefix,
             leader_val=leader_val,
+            include_carousel=include_carousel,
         )
         sum_btn_col, _ = st.columns([1.2, 1])
         with sum_btn_col:
