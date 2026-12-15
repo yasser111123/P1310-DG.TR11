@@ -1012,7 +1012,7 @@ def render_main_window(mode_name, data, cond_choices):
             )
 
         if mode_name == "Shift Leaders":
-            row2_leader, row2_carousel, row2_shift, row2_date = st.columns([1.2, 1, 0.8, 1])
+            row2_leader, row2_shift, row2_date = st.columns([1.2, 1, 1])
             with row2_leader:
                 selected_leader = st.selectbox(
                     "Select Shift Leader",
@@ -1020,14 +1020,6 @@ def render_main_window(mode_name, data, cond_choices):
                     index=0,
                     label_visibility="collapsed",
                     key=f"select_leader_{state_key}",
-                )
-            with row2_carousel:
-                selected_carousel = st.selectbox(
-                    "Select Carousel",
-                    options=["All Carousels"] + CAROUSEL_OPTIONS,
-                    index=0,
-                    label_visibility="collapsed",
-                    key=f"select_carousel_{state_key}",
                 )
             with row2_shift:
                 selected_shift = st.selectbox(
@@ -1192,24 +1184,23 @@ def render_main_window(mode_name, data, cond_choices):
         released_date_str = now_dt.strftime("%d/%m/%Y")
         released_time_hms = now_dt.strftime("%H:%M:%S")
         released_in_val = f"{released_date_str}\n{released_time_hms}"
-        carousel_val = selected_carousel if selected_carousel else "All Carousels"
         shift_val = selected_shift if selected_shift else "All Shifts"
         ref_val_stacked = extract_entered_refs_stacked(lines, data)
 
         if mode_name == "Shift Leaders":
-            leader_val = selected_leader if selected_leader else "All Shift Leaders"
+            carousel_val = shift_val
             top_banner = [
-                (("Shift Leader", leader_val), ("Carousel / Shift", f"{carousel_val} / {shift_val}")),
-                (("Ref", ref_val_stacked), ("Date", export_date_str)),
-                (("Released in", released_in_val), ("Mode", "Shift Leaders")),
+                (("Carousel / Shift", shift_val), ("Ref", ref_val_stacked)),
+                (("Date", export_date_str), ("Released in", released_in_val)),
             ]
         else:
-            leader_val = None
+            carousel_val = selected_carousel if selected_carousel else "All Carousels"
             top_banner = [
                 (("Carousel / Shift", f"{carousel_val} / {shift_val}"), ("Ref", ref_val_stacked)),
                 (("Date", export_date_str), ("Released in", released_in_val)),
             ]
 
+        leader_val = selected_leader if mode_name == "Shift Leaders" else None
         xlsx_title_banner = (
             f"P1310 PDB DG - {leader_val.upper()}"
             if (mode_name == "Shift Leaders" and leader_val and leader_val != "All Shift Leaders")
