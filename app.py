@@ -319,6 +319,77 @@ SHEET_NAME = "Synthese"
 CAROUSEL_OPTIONS = ["CAROUSEL 1", "CAROUSEL 2", "CAROUSEL 3", "CAROUSEL 4"]
 SHIFT_OPTIONS = ["Matin", "AM"]
 
+SHIFT_LEADER_EPS = {
+    "Moufide Manal": [
+        "E06",
+        "E07",
+        "E08",
+        "E09",
+        "E10",
+        "E11",
+        "E12",
+        "E13",
+        "E20",
+        "E21",
+        "E25",
+        "E38",
+        "E41",
+        "E42",
+        "E48",
+        "E49",
+        "E52",
+        "E53",
+    ],
+    "Terras Mariem": [
+        "E01",
+        "E02",
+        "E03",
+        "E04",
+        "E05",
+        "E06",
+        "E07",
+        "E08",
+        "E09",
+        "E10",
+        "E11",
+        "E12",
+        "E13",
+        "E20",
+        "E21",
+        "E22",
+        "E23",
+        "E24",
+        "E25",
+        "E29",
+        "E30",
+        "E38",
+        "E39",
+        "E40",
+        "E41",
+        "E42",
+        "E46",
+        "E47",
+        "E48",
+        "E49",
+        "E50",
+        "E51",
+        "E52",
+        "E53",
+        "ES1",
+        "ES2",
+        "ES3",
+    ],
+    "Saadia limane": [
+        "E06",
+        "E07",
+        "E10",
+        "E11",
+        "E23",
+        "E24",
+        "E30",
+    ],
+}
+
 # Specific EP pairs to merge into a single row when both appear in the same ref & version
 MERGED_EP_PAIRS = [
     ("02", "04"),
@@ -367,8 +438,14 @@ def sanitize_filename_part(text):
     return cleaned.strip("_")
 
 
-def build_print_xlsx_filename(carousel_val, shift_val, matched_refs_text, dt_obj, prefix="P1310_PDB_DG"):
+def build_print_xlsx_filename(
+    carousel_val, shift_val, matched_refs_text, dt_obj, prefix="P1310_PDB_DG", shift_leader_val=None
+):
     parts = [prefix]
+    if shift_leader_val and shift_leader_val != "All Shift Leaders":
+        sl_part = sanitize_filename_part(shift_leader_val)
+        if sl_part:
+            parts.append(sl_part)
     c_part = sanitize_filename_part(carousel_val)
     s_part = sanitize_filename_part(shift_val)
     if c_part:
@@ -793,12 +870,31 @@ def build_summary_entries(merged_items):
     return summary_list, total_qty
 
 
-def compute_matches(lines, selected_conds, deselected_conds, data):
+def resolve_effective_ep_sets(selected_conds, deselected_conds, shift_leader_val=None):
+    deselected_set = set(deselected_conds or [])
+    leader_set = None
+    if shift_leader_val and shift_leader_val != "All Shift Leaders":
+        leader_set = {ep.strip().upper() for ep in SHIFT_LEADER_EPS.get(shift_leader_val, [])}
+
+    selected_set = {ep.strip().upper() for ep in (selected_conds or [])}
+
+    if leader_set is not None and selected_set:
+        effective_selected = leader_set & selected_set
+    elif leader_set is not None:
+        effective_selected = leader_set
+    else:
+        effective_selected = selected_set
+
+    has_ep_filter = bool(effective_selected or deselected_set)
+    return effective_selected, deselected_set, has_ep_filter
+
+
+def compute_matches(lines, selected_conds, deselected_conds, data, shift_leader_val=None):
     raw_entries = []
 
-    selected_set = set(selected_conds or [])
-    deselected_set = set(deselected_conds or [])
-    has_ep_filter = bool(selected_set or deselected_set)
+    effective_selected, deselected_set, has_ep_filter = resolve_effective_ep_sets(
+        selected_conds, deselected_conds, shift_leader_val=shift_leader_val
+    )
 
     order_counter = 0
 
@@ -822,7 +918,8 @@ def compute_matches(lines, selected_conds, deselected_conds, data):
 
         for row in data["rows"]:
             cond_name = row["cond"]
-            if selected_set and cond_name not in selected_set:
+            cond_norm = str(cond_name).strip().upper()
+            if effective_selected and cond_norm not in effective_selected:
                 continue
             if deselected_set and cond_name in deselected_set:
                 continue
@@ -923,6 +1020,7 @@ def render_main_window(mode_name, data, cond_choices):
     selected_carousel = None
     selected_shift = None
     selected_date = None
+    selected_shift_leader = None
     ep_key = f"filter_ep_{state_key}"
     deselect_ep_key = f"deselect_ep_{state_key}"
 
@@ -967,31 +1065,66 @@ def render_main_window(mode_name, data, cond_choices):
                 key=deselect_ep_key,
             )
 
-        row2_carousel, row2_shift, row2_date = st.columns([1, 1, 1])
-        with row2_carousel:
-            selected_carousel = st.selectbox(
-                "Select Carousel",
-                options=["All Carousels"] + CAROUSEL_OPTIONS,
-                index=0,
-                label_visibility="collapsed",
-                key=f"select_carousel_{state_key}",
-            )
-        with row2_shift:
-            selected_shift = st.selectbox(
-                "Select Shift",
-                options=["All Shifts"] + SHIFT_OPTIONS,
-                index=0,
-                label_visibility="collapsed",
-                key=f"select_shift_{state_key}",
-            )
-        with row2_date:
-            selected_date = st.date_input(
-                "Date",
-                value=datetime.now().date(),
-                format="DD/MM/YYYY",
-                label_visibility="collapsed",
-                key=f"select_date_{state_key}",
-            )
+        if mode_name == "Shift Leaders":
+            row2_sl, row2_carousel, row2_shift, row2_date = st.columns([1.2, 1, 0.9, 1])
+            with row2_sl:
+                selected_shift_leader = st.selectbox(
+                    "Select Shift Leader",
+                    options=["All Shift Leaders"] + list(SHIFT_LEADER_EPS.keys()),
+                    index=0,
+                    label_visibility="collapsed",
+                    key=f"select_shift_leader_{state_key}",
+                )
+            with row2_carousel:
+                selected_carousel = st.selectbox(
+                    "Select Carousel",
+                    options=["All Carousels"] + CAROUSEL_OPTIONS,
+                    index=0,
+                    label_visibility="collapsed",
+                    key=f"select_carousel_{state_key}",
+                )
+            with row2_shift:
+                selected_shift = st.selectbox(
+                    "Select Shift",
+                    options=["All Shifts"] + SHIFT_OPTIONS,
+                    index=0,
+                    label_visibility="collapsed",
+                    key=f"select_shift_{state_key}",
+                )
+            with row2_date:
+                selected_date = st.date_input(
+                    "Date",
+                    value=datetime.now().date(),
+                    format="DD/MM/YYYY",
+                    label_visibility="collapsed",
+                    key=f"select_date_{state_key}",
+                )
+        else:
+            row2_carousel, row2_shift, row2_date = st.columns([1, 1, 1])
+            with row2_carousel:
+                selected_carousel = st.selectbox(
+                    "Select Carousel",
+                    options=["All Carousels"] + CAROUSEL_OPTIONS,
+                    index=0,
+                    label_visibility="collapsed",
+                    key=f"select_carousel_{state_key}",
+                )
+            with row2_shift:
+                selected_shift = st.selectbox(
+                    "Select Shift",
+                    options=["All Shifts"] + SHIFT_OPTIONS,
+                    index=0,
+                    label_visibility="collapsed",
+                    key=f"select_shift_{state_key}",
+                )
+            with row2_date:
+                selected_date = st.date_input(
+                    "Date",
+                    value=datetime.now().date(),
+                    format="DD/MM/YYYY",
+                    label_visibility="collapsed",
+                    key=f"select_date_{state_key}",
+                )
 
     if not run_clicked or data is None:
         return
@@ -1002,7 +1135,11 @@ def render_main_window(mode_name, data, cond_choices):
 
     lines = [ln.strip() for ln in input_text.strip().splitlines() if ln.strip()]
     matches_table, summary_entries, total_qty = compute_matches(
-        lines, selected_conds, deselected_conds, data
+        lines,
+        selected_conds,
+        deselected_conds,
+        data,
+        shift_leader_val=selected_shift_leader,
     )
     unmatched_refs = find_unmatched_refs(lines, data)
 
@@ -1109,21 +1246,22 @@ def render_main_window(mode_name, data, cond_choices):
         shift_val = selected_shift if selected_shift else "All Shifts"
         ref_val_stacked = extract_entered_refs_stacked(lines, data)
 
-        top_banner = [
-            (("Carousel / Shift", f"{carousel_val} / {shift_val}"), ("Ref", ref_val_stacked)),
-            (("Date", export_date_str), ("Released in", released_in_val)),
-        ]
-
-        xlsx_title_banner = (
-            "P1310 PDB DG - SHIFT LEADERS"
-            if mode_name == "Shift Leaders"
-            else "P1310 PDB DG"
-        )
-        xlsx_prefix = (
-            "Shift_Leaders_P1310_PDB_DG"
-            if mode_name == "Shift Leaders"
-            else "P1310_PDB_DG"
-        )
+        if mode_name == "Shift Leaders":
+            sl_val = selected_shift_leader if selected_shift_leader else "All Shift Leaders"
+            top_banner = [
+                (("Shift Leader", sl_val), ("Ref", ref_val_stacked)),
+                (("Carousel / Shift", f"{carousel_val} / {shift_val}"), ("Date", export_date_str)),
+                (("Released in", released_in_val), ("Mode", "Shift Leaders")),
+            ]
+            xlsx_title_banner = f"P1310 PDB DG - {sl_val.upper()}"
+            xlsx_prefix = "Shift_Leaders_P1310_PDB_DG"
+        else:
+            top_banner = [
+                (("Carousel / Shift", f"{carousel_val} / {shift_val}"), ("Ref", ref_val_stacked)),
+                (("Date", export_date_str), ("Released in", released_in_val)),
+            ]
+            xlsx_title_banner = "P1310 PDB DG"
+            xlsx_prefix = "P1310_PDB_DG"
 
         summary_xlsx = build_single_table_xlsx(
             "Versions And Quantity",
@@ -1132,7 +1270,12 @@ def render_main_window(mode_name, data, cond_choices):
             title_banner=xlsx_title_banner,
         )
         smart_print_filename = build_print_xlsx_filename(
-            carousel_val, shift_val, ref_val_stacked, now_dt, prefix=xlsx_prefix
+            carousel_val,
+            shift_val,
+            ref_val_stacked,
+            now_dt,
+            prefix=xlsx_prefix,
+            shift_leader_val=selected_shift_leader,
         )
         sum_btn_col, _ = st.columns([1.2, 1])
         with sum_btn_col:
